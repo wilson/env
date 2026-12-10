@@ -13,6 +13,14 @@ function M.setup()
   })
 
   vim.api.nvim_create_autocmd("FileType", {
+    pattern = { "gitcommit", "diff" },
+    callback = function()
+      vim.opt_local.list = false
+    end,
+    desc = "Disable 'listchars' highlighting on blank unified diff lines",
+  })
+
+  vim.api.nvim_create_autocmd("FileType", {
     callback = function(args)
       if not vim.g.terminal_mode and vim.bo[args.buf].filetype ~= "" then
         pcall(vim.treesitter.start, args.buf)
@@ -21,7 +29,6 @@ function M.setup()
     desc = "Enable native Tree-sitter highlighting outside TerminalMode",
   })
 
-  -- Enforce high contrast for visible whitespace characters
   vim.api.nvim_create_autocmd("ColorScheme", {
     pattern = "*",
     callback = function()
