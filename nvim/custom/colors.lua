@@ -31,7 +31,7 @@ function M.enable_gui_mode(is_explicit)
 
   if is_explicit then
     if vim.v.vim_did_enter == 1 then
-      vim.notify("Switched to GUI mode with tree-sitter highlights", vim.log.levels.INFO)
+      vim.notify("Switched to GUI mode with Tree-sitter highlights", vim.log.levels.INFO)
     end
     vim.g.explicit_mode_change = nil
   end

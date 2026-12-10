@@ -46,6 +46,12 @@ function init.setup_vim_options()
   vim.g.mapleader = "\\"
   vim.g.maplocalleader = "\\"
 
+  -- Disable legacy remote-plugin language hosts (all plugins are pure Lua/Vimscript)
+  vim.g.loaded_node_provider = 0
+  vim.g.loaded_perl_provider = 0
+  vim.g.loaded_python3_provider = 0
+  vim.g.loaded_ruby_provider = 0
+
   vim.opt.number = true               -- Show line numbers
   vim.opt.relativenumber = false      -- Use absolute line numbers
   vim.opt.cursorline = true           -- Highlight current line

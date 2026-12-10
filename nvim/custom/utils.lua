@@ -24,24 +24,18 @@ function M.is_apple_terminal()
   return vim.env.TERM_PROGRAM == 'Apple_Terminal'
 end
 
--- Safely add a highlight to a buffer (handles deprecated nvim_buf_add_highlight)
+-- Safely add a highlight to a buffer using extmarks
 function M.add_highlight(buf, ns_id, hl_group, line, col_start, col_end)
-  if vim.api.nvim_buf_set_extmark then
-    local opts = { hl_group = hl_group }
-    if col_end == -1 then
-      opts.hl_eol = true
-    else
-      opts.end_col = col_end
-      opts.end_row = line
-    end
-    if vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_set_extmark(buf, ns_id, line, col_start, opts)
-    end
+  if not vim.api.nvim_buf_is_valid(buf) then return end
+
+  local opts = { hl_group = hl_group }
+  if col_end == -1 then
+    opts.hl_eol = true
   else
-    if vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_add_highlight(buf, ns_id, hl_group, line, col_start, col_end)
-    end
+    opts.end_col = col_end
+    opts.end_row = line
   end
+  vim.api.nvim_buf_set_extmark(buf, ns_id, line, col_start, opts)
 end
 
 -- Create a read-only buffer with the given content

@@ -16,7 +16,7 @@ M.highlight_groups = {
 
   -- UI elements
   "Directory", "Search", "MatchParen", "Visual", "LineNr", "CursorLine",
-  "StatusLine", "StatusLineNC", "Pmenu", "PmenuSel", "SignColumn", "VertSplit",
+  "StatusLine", "StatusLineNC", "Pmenu", "PmenuSel", "SignColumn", "WinSeparator",
 
   -- Added specific highlight groups for programming languages
   -- Lua

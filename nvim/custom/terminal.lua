@@ -14,9 +14,11 @@ function M.apply_256_fallback_syntax()
     highlight CursorLineNr     cterm=NONE ctermfg=214 ctermbg=235
     highlight CursorLine       cterm=NONE ctermfg=NONE ctermbg=236
     highlight EndOfBuffer      cterm=NONE ctermfg=237 ctermbg=234
-    highlight VertSplit        cterm=NONE ctermfg=240 ctermbg=235
+    highlight WinSeparator     cterm=NONE ctermfg=240 ctermbg=235
     highlight SignColumn       cterm=NONE ctermfg=NONE ctermbg=235
+    highlight CursorLineSign   cterm=NONE ctermfg=NONE ctermbg=236
     highlight FoldColumn       cterm=NONE ctermfg=242 ctermbg=235
+    highlight CursorLineFold   cterm=NONE ctermfg=242 ctermbg=236
     highlight Folded           cterm=NONE ctermfg=242 ctermbg=235
 
     " Comments in green-gray
@@ -152,8 +154,13 @@ function M.apply_terminal_mode(theme)
 
   local was_gui_mode = not vim.g.terminal_mode
 
-  if vim.fn.exists(":TSBufDisable") == 2 then
-    vim.cmd("TSBufDisable highlight")
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      pcall(vim.treesitter.stop, buf)
+      if was_gui_mode and vim.bo[buf].filetype ~= "" then
+        vim.bo[buf].syntax = "ON"
+      end
+    end
   end
 
   vim.opt.termguicolors = false

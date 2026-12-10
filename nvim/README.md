@@ -13,7 +13,7 @@ A modular Neovim configuration with support for GUI and terminal environments.
 ## Installation
 
 ```sh
-# Install language servers, linters, and TreeSitter parsers
+# Install language servers, linters, and Tree-sitter parsers
 make install
 ```
 

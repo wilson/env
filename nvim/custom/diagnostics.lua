@@ -463,82 +463,36 @@ function M.get_nvim_settings()
   return settings
 end
 
--- Helper function to get TreeSitter information for diagnostics
-function M.get_treesitter_info()
-  local ts_status = {}
-
-  -- Default headers in case of errors
-  table.insert(ts_status, "")
-  table.insert(ts_status, "TreeSitter:")
-
-  -- Safely try to get TreeSitter parser info
-  local ts_parsers = _G.require_and_setup("nvim-treesitter.parsers", false)
-
-  if not ts_parsers then
-    table.insert(ts_status, "  Installed: No (or not loaded)")
-    table.insert(ts_status, "  Status: Not available - Module not found")
-    return ts_status
-  end
-
-  -- Safely get list of installed parsers
+-- Helper function to collect unique installed Tree-sitter parser names
+local function collect_installed_parsers()
+  local seen = {}
   local installed = {}
-  if ts_parsers and type(ts_parsers.available_parsers) == "function" then
-    installed = ts_parsers.available_parsers() or {}
+  for _, path in ipairs(vim.api.nvim_get_runtime_file("parser/*", true)) do
+    local name = vim.fn.fnamemodify(path, ":t:r")
+    if name ~= "" and not seen[name] then
+      seen[name] = true
+      table.insert(installed, name)
+    end
   end
+  table.sort(installed)
+  return installed
+end
 
-  -- Add basic info
-  table.insert(ts_status, "  Installed: Yes")
+-- Helper function to get Tree-sitter information for diagnostics
+function M.get_treesitter_info()
+  local ts_status = { "", "Tree-sitter:" }
+  local installed = collect_installed_parsers()
+
+  table.insert(ts_status, "  Backend: Native vim.treesitter (ABI " .. vim.treesitter.language_version .. ")")
   table.insert(ts_status, "  Parsers installed: " .. #installed)
+  table.insert(ts_status, "  Highlighting enabled: " .. tostring(not vim.g.terminal_mode))
 
-  -- Safely check highlighting status
-  local highlight_status = tostring(not vim.g.terminal_mode)
-  table.insert(ts_status, "  Highlighting enabled: " .. highlight_status)
-
-  -- Just show a summary of parsers instead of listing them all
   if #installed > 0 then
-    -- Get the top 5 most commonly used parsers as examples
-    local popular_parsers = {"lua", "vim", "javascript", "typescript", "python", "rust", "c", "cpp"}
     local examples = {}
-    local count = 0
-
-    -- Try to find a few popular parsers to show as examples
-    do
-      for _, parser in ipairs(popular_parsers) do
-        if count >= 3 then break end -- Show up to 3 examples
-
-        -- Check if this popular parser is installed
-        for _, installed_parser in ipairs(installed) do
-          if installed_parser == parser then
-            table.insert(examples, parser)
-            count = count + 1
-            break
-          end
-        end
-      end
+    for i = 1, math.min(5, #installed) do
+      table.insert(examples, installed[i])
     end
-
-    -- If we couldn't find popular parsers, use the first few
-    if #examples == 0 and #installed > 0 then
-      do
-        -- Sort for consistency
-        table.sort(installed)
-        -- Take up to 3 from the front
-        for i = 1, math.min(3, #installed) do
-          if type(installed[i]) == "string" then
-            table.insert(examples, installed[i])
-          end
-        end
-      end
-    end
-
-    -- Add summary info
-    table.insert(ts_status, "")
-    table.insert(ts_status, "  Parser summary: " .. #installed .. " parsers installed")
-
-    -- Add examples if we found any
-    if #examples > 0 then
-      table.insert(ts_status, "  Examples: " .. table.concat(examples, ", ") .. ", ...")
-    end
+    table.insert(ts_status, "  Examples: " .. table.concat(examples, ", ") .. (#installed > 5 and ", ..." or ""))
   end
 
   return ts_status
@@ -550,11 +504,10 @@ function M.get_command_info()
     "",
     "Available Commands:",
     "  :TerminalMode - Switch to basic color mode",
-    "  :GUIMode - Switch to GUI mode with lw-rubber and tree-sitter",
+    "  :GUIMode - Switch to GUI mode with true colors and native Tree-sitter",
     "  :Diagnostics - Display system and terminal diagnostics with color test",
-    "  :TSReinstall - Force reinstallation of TreeSitter parsers on next restart",
+    "  :TSManager - Open Tree-sitter parser manager UI",
     "  :ColorAnalyze - Show current color scheme highlight information",
-    "  <leader>p - Open GitHub Copilot panel",
     "",
     "Color Test (shows colored blocks):",
   }
@@ -622,7 +575,7 @@ function M.add_color_test_blocks(buf)
   end
 
   -- Check if buffer is modifiable
-  if not vim.api.nvim_buf_get_option(buf, "modifiable") then
+  if not vim.bo[buf].modifiable then
     vim.notify("Buffer is not modifiable for color test blocks", vim.log.levels.ERROR)
     return
   end

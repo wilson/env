@@ -154,7 +154,7 @@ EOF
     lua "${temp_file}"
   else
     # Fallback to using Neovim's Lua interpreter if lua isn't available
-    nvim --headless -l "${temp_file}" -c "q" 2>/dev/null
+    nvim --headless -l "${temp_file}" 2>/dev/null
   fi
 
   rm "${temp_file}"
@@ -206,7 +206,7 @@ EOF
     result=$(lua "${temp_file}")
   else
     # Fallback to using Neovim's Lua interpreter if lua isn't available
-    result=$(nvim --headless -l "${temp_file}" -c "q" 2>/dev/null)
+    result=$(nvim --headless -l "${temp_file}" 2>/dev/null)
   fi
 
   rm "${temp_file}"
@@ -703,25 +703,27 @@ check_prerequisites() {
   return 0
 }
 
-# Function to install TreeSitter parsers
+# Function to install Tree-sitter parsers
 install_treesitter_parsers() {
-  colored_echo "${BLUE}Installing TreeSitter parsers...${RESET}"
+  colored_echo "${BLUE}Installing Tree-sitter parsers...${RESET}"
 
   # Check if nvim exists
   if ! command_exists nvim; then
-    echo -e "${YELLOW}Neovim not found. TreeSitter installation requires Neovim.${RESET}"
+    echo -e "${YELLOW}Neovim not found. Tree-sitter installation requires Neovim.${RESET}"
     echo -e "${YELLOW}Please install Neovim first: https://neovim.io/${RESET}"
     echo
     return 1
   fi
 
-  # Skip TreeSitter installation via scripting approach - it's too complex
-  # Instead load all parsers directly from the languages.lua file and install via native nvim commands
-  echo "Installing TreeSitter parsers..."
+  # Check if tree-sitter CLI exists (required by tree-sitter-manager.nvim)
+  if ! command_exists tree-sitter; then
+    colored_echo "${YELLOW}tree-sitter CLI not found. Install it first (e.g., 'mise use --global tree-sitter' or 'brew install tree-sitter-cli').${RESET}"
+    return 1
+  fi
 
-  # Extract treesitter parsers from config
-  # Define a list of common parsers in case we can't read from config
-  DEFAULT_PARSERS=("lua" "vim" "vimdoc" "query" "python" "bash" "c" "cpp" "javascript" "typescript")
+  # Extract Tree-sitter parsers from config
+  # Define a list of common non-bundled parsers in case we can't read from config
+  DEFAULT_PARSERS=("python" "bash" "javascript" "typescript" "rust" "json" "yaml")
 
   # Try to extract from config first
   PARSERS=()
@@ -731,46 +733,25 @@ install_treesitter_parsers() {
 
   # If no parsers found or error occurred, use defaults
   if [ ${#PARSERS[@]} -eq 0 ]; then
-    colored_echo "${YELLOW}Could not read TreeSitter parsers from config. Using defaults.${RESET}"
+    colored_echo "${YELLOW}Could not read Tree-sitter parsers from config. Using defaults.${RESET}"
     PARSERS=("${DEFAULT_PARSERS[@]}")
   fi
 
-  # Ensure nvim-treesitter is properly installed first
-  echo "Ensuring nvim-treesitter is installed..."
-  nvim --headless --noplugin --clean -c "packadd nvim-treesitter" -c "qa!" > /dev/null 2>&1 || true
-
-  # Install each parser using nvim's command mode
+  # Install each parser using tree-sitter-manager.nvim's synchronous command
   for parser in "${PARSERS[@]}"; do
     echo "Checking parser: ${parser}"
-    # Use an empty/minimal Neovim config for this
-    nvim --headless --noplugin --clean -c "packadd nvim-treesitter" -c "TSInstallSync! ${parser}" -c "qa!" > /dev/null 2>&1 || true
+    nvim --headless -c "TSInstallSync ${parser}" -c "qa!" > /dev/null 2>&1 || true
   done
 
-  echo "TreeSitter parsers installation completed."
+  echo "Tree-sitter parsers installation completed."
 
-  # Check if parsers are installed - try multiple possible locations
-  local possible_dirs=(
-    "${HOME}/.local/share/nvim/lazy/nvim-treesitter/parser"
-    "${HOME}/.local/share/nvim/site/pack/*/start/nvim-treesitter/parser"
-    "${HOME}/.local/share/nvim/site/pack/*/opt/nvim-treesitter/parser"
-  )
-
-  local found=false
-  for dir_pattern in "${possible_dirs[@]}"; do
-    # Use globbing to expand the pattern
-    for dir in ${dir_pattern}; do
-      if [ -d "${dir}" ] && [ "$(ls -A "${dir}" 2>/dev/null)" ]; then
-        colored_echo "${GREEN}TreeSitter parsers have been successfully installed in ${dir}.${RESET}"
-        found=true
-        break 2
-      fi
-    done
-  done
-
-  if [ "${found}" = true ]; then
+  # Check if parsers are installed in tree-sitter-manager.nvim's parser directory
+  local parser_dir="${HOME}/.local/share/nvim/site/parser"
+  if [ -d "${parser_dir}" ] && [ -n "$(ls -A "${parser_dir}" 2>/dev/null)" ]; then
+    colored_echo "${GREEN}Tree-sitter parsers have been successfully installed in ${parser_dir}.${RESET}"
     return 0
   else
-    colored_echo "${RED}Failed to install TreeSitter parsers.${RESET}"
+    colored_echo "${RED}Failed to install Tree-sitter parsers.${RESET}"
     return 1
   fi
 }
@@ -801,7 +782,7 @@ bootstrap_mason() {
   cat > "${TEMP_INIT}" << 'EOF'
 -- Bootstrap lazy.nvim
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
   print("Installing lazy.nvim...")
   vim.fn.system({
     "git",
@@ -821,7 +802,7 @@ vim.g.maplocalleader = "\\"
 -- Lazy setup for Mason
 require("lazy").setup({
   {
-    "williamboman/mason.nvim",
+    "mason-org/mason.nvim",
     config = function()
       require("mason").setup()
       print("Mason has been installed successfully!")
@@ -895,9 +876,9 @@ main() {
     colored_echo "${RED}Failed to bootstrap Mason. Continuing with alternative installation methods.${RESET}"
   }
 
-  # Install TreeSitter parsers
+  # Install Tree-sitter parsers
   install_treesitter_parsers || {
-    colored_echo "${YELLOW}Failed to install TreeSitter parsers. Some syntax highlighting may not work properly.${RESET}"
+    colored_echo "${YELLOW}Failed to install Tree-sitter parsers. Some syntax highlighting may not work properly.${RESET}"
   }
 
   # Suppress tool messages

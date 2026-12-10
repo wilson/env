@@ -30,7 +30,7 @@ end
 
 -- Invoked on-attach by the LSP package.
 function M.setup_lsp(bufnr)
-  local opts = { noremap = true, silent = true, buffer = bufnr }
+  local opts = { noremap = true, silent = true, buf = bufnr }
   -- Add a description key to the map of options
   local function add_desc(desc)
     return vim.tbl_extend('force', opts, { desc = desc })
@@ -40,7 +40,6 @@ function M.setup_lsp(bufnr)
   vim.keymap.set('n', 'K', vim.lsp.buf.hover, add_desc('Hover documentation'))
   vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, add_desc('Rename symbol'))
   vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, add_desc('Code action'))
-  vim.keymap.set('n', 'gr', vim.lsp.buf.references, add_desc('Find references'))
   vim.keymap.set('n', '<leader>f', function() vim.lsp.buf.format { async = true } end, add_desc('Format buffer'))
 end
 

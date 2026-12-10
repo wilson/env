@@ -45,20 +45,17 @@ M.linters_by_ft = {
   zsh = {"shellcheck"}
 }
 
--- Treesitter parsers to install
+-- Additional Tree-sitter parsers to install via tree-sitter-manager.nvim
+-- (Neovim 0.13+ bundles c, diff, lua, markdown, markdown_inline, query, vim, and vimdoc)
 M.treesitter_parsers = {
   -- Programming languages
-  "lua", "rust", "python", "ruby", "javascript", "typescript", "html", "css",
+  "rust", "python", "ruby", "javascript", "typescript", "html", "css",
   -- Config file formats
   "json", "toml", "yaml", "xml",
-  -- Documentation formats
-  -- "markdown", "markdown_inline", -- See TODO.md, disabled due to Neovim 0.12 upstream breakage
-  -- Vim/Neovim specific formats
-  "vim", "vimdoc", "query",
-  -- Core languages
-  "c", "bash",
+  -- Shell
+  "bash",
   -- Git formats
-  "gitcommit", "git_rebase", "gitattributes", "gitignore", "diff"
+  "gitcommit", "git_rebase", "gitattributes", "gitignore",
 }
 
 -- Server-specific configurations for LSP
@@ -153,6 +150,9 @@ M.server_settings = {
   },
   -- YAML configuration
   yamlls = {
+    -- Limit to standard 'yaml' filetype to avoid unknown compound filetypes
+    -- (yaml.docker-compose, yaml.gitlab, yaml.helm-values) from nvim-lspconfig
+    filetypes = { "yaml" },
     settings = {
       yaml = {
         schemaStore = {
@@ -168,6 +168,8 @@ M.server_settings = {
         -- Ensure settings.yaml exists
         server.settings = server.settings or {}
         server.settings.yaml = server.settings.yaml or {}
+        -- Disable yamlls's built-in schemaStore when using schemastore.nvim
+        server.settings.yaml.schemaStore = { enable = false, url = "" }
         -- Apply schemas
         server.settings.yaml.schemas = schemastore.yaml.schemas()
       end

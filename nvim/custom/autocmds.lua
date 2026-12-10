@@ -12,6 +12,15 @@ function M.setup()
     desc = "Ensure hard tabs are used in Makefiles",
   })
 
+  vim.api.nvim_create_autocmd("FileType", {
+    callback = function(args)
+      if not vim.g.terminal_mode and vim.bo[args.buf].filetype ~= "" then
+        pcall(vim.treesitter.start, args.buf)
+      end
+    end,
+    desc = "Enable native Tree-sitter highlighting outside TerminalMode",
+  })
+
   -- Enforce high contrast for visible whitespace characters
   vim.api.nvim_create_autocmd("ColorScheme", {
     pattern = "*",
