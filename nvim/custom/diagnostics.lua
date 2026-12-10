@@ -391,14 +391,11 @@ function M.get_nvim_settings()
         table.insert(settings, "  Font tip: Set custom font with: vim.o.guifont = 'SF Mono:h13'")
       end
 
-      -- Add SF Mono installation instructions if on macOS
-      if vim.fn.has("macunix") == 1 and (font:match("SF Mono") or is_default) then
+      -- Add font installation note if using default font
+      if is_default then
         table.insert(settings, "")
-        table.insert(settings, "  SF Mono installation:")
-        table.insert(settings, "    If 'Unknown font' errors occur, install SF Mono by running:")
-        table.insert(settings, "    mkdir -p ~/Library/Fonts")
-        table.insert(settings, "    cp /System/Applications/Utilities/Terminal.app/Contents/Resources/Fonts/SF-*.otf ~/Library/Fonts/")
-        table.insert(settings, "    The install_dev_tools.sh script will attempt to install these fonts automatically")
+        table.insert(settings, "  Font installation:")
+        table.insert(settings, "    Run ~/.dotfiles/install.sh to install IBM Plex Mono automatically")
       end
     end
 

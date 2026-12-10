@@ -1,0 +1,3 @@
+# Per-machine global mise installs (`mise use --global`) and local overrides
+config.toml
+config.local.toml

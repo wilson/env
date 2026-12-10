@@ -7,14 +7,18 @@ A modular Neovim configuration with support for GUI and terminal environments.
 - Cross-platform on macOS, FreeBSD, Linux, and Windows (MSYS2)
 - Modular design with clean separation of concerns
 - Automatic GUI detection with enhanced features
-- Language server integration via Mason
+- Language server integration via Mason and native `vim.lsp.config`
+- Native Tree-sitter highlighting with `tree-sitter-manager.nvim` and `mini.ai`
 - Configurable color modes for different environments
 
 ## Installation
 
+Run the unified top-level installer from the repository root:
+
 ```sh
-# Install language servers, linters, and Tree-sitter parsers
-make install
+# Links dotfiles, installs mise tools (including tree-sitter CLI),
+# syncs Lazy plugins, Mason servers/linters, and Tree-sitter parsers
+../install.sh
 ```
 
 ## Commands
@@ -23,10 +27,11 @@ make install
 - `:GUIMode` - Switch to GUI mode with true colors
 - `:ColorAnalyze` - Analyze color scheme information
 - `:Diagnostics` - Show terminal and system diagnostics
+- `:TSManager` - Manage Tree-sitter parsers
 
 ## Development
 
 ```sh
-# Run shellcheck and luacheck on the relevant files
+# Lint Lua files in nvim/ (or run `make lint` at repo root to lint everything)
 make lint
 ```

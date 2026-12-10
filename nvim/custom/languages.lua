@@ -1,6 +1,6 @@
 ------------------------------------------
 -- Configuration for language servers and linters
--- This file is shared between init.lua and install_dev_tools.sh
+-- This file is shared between Neovim and install.sh
 ------------------------------------------
 
 local M = {}
@@ -234,122 +234,12 @@ M.server_settings = {
   },
 }
 
--- Installation methods for language servers
-M.server_install_info = {
-  lua_ls = {
-    mason = "lua-language-server",
-    brew = "lua-language-server",
-    -- FreeBSD package name may need verification
-    pkg = "lua-language-server",
-    npm = "@lua-language-server/lua-language-server",
-  },
-  rust_analyzer = {
-    mason = "rust-analyzer",
-    brew = "rust-analyzer",
-    -- FreeBSD package name may need verification
-    pkg = "rust-analyzer",
-    rustup = "component add rust-analyzer",
-  },
-  pyright = {
-    mason = "pyright",
-    brew = "pyright",
-    -- FreeBSD package name may need verification
-    pkg = "py-pyright",
-    npm = "pyright",
-  },
-  ruby_lsp = {
-    mason = "ruby-lsp",
-    -- FreeBSD package name may need verification
-    pkg = "rubygem-ruby-lsp",
-    gem = "ruby-lsp",
-  },
-  vtsls = {
-    mason = "vtsls",
-    npm = "typescript @vtsls/language-server",
-  },
-  html = {
-    mason = "html-lsp",
-    npm = "vscode-langservers-extracted",
-  },
-  cssls = {
-    mason = "css-lsp",
-    npm = "vscode-langservers-extracted",
-  },
-  jsonls = {
-    mason = "json-lsp",
-    npm = "vscode-langservers-extracted",
-  },
-  taplo = {
-    mason = "taplo",
-    brew = "taplo-cli",
-    -- FreeBSD package name may need verification
-    pkg = "taplo",
-    cargo = "taplo-cli",
-  },
-  yamlls = {
-    mason = "yaml-language-server",
-    -- FreeBSD package name may need verification
-    pkg = "yaml-language-server",
-    npm = "yaml-language-server",
-  },
-  luau_lsp = {
-    mason = "luau-lsp",
-    github = "JohnnyMorganz/luau-lsp#v1.40.0",
-  },
-  bashls = {
-    mason = "bash-language-server",
-    -- FreeBSD package name may need verification
-    pkg = "npm-bash-language-server",
-    npm = "bash-language-server",
-  },
-}
-
--- Installation methods for linters
-M.linter_install_info = {
-  shellcheck = {
-    mason = "shellcheck",
-    brew = "shellcheck",
-    -- FreeBSD package name may need verification
-    pkg = "shellcheck",
-  },
-  luacheck = {
-    mason = "luacheck",
-    brew = "luacheck",
-    -- FreeBSD package name may need verification
-    pkg = "luacheck",
-    luarocks = "luacheck",
-  },
-  ruff = {
-    mason = "ruff",
-    brew = "ruff",
-    -- FreeBSD package name may need verification
-    pkg = "py-ruff",
-    pip = "ruff",
-  },
-  mypy = {
-    mason = "mypy",
-    brew = "mypy",
-    -- FreeBSD package name may need verification
-    pkg = "py-mypy",
-    pip = "mypy",
-  },
-  eslint = {
-    mason = "eslint_d",
-    -- FreeBSD package name may need verification
-    pkg = "npm-eslint",
-    npm = "eslint",
-  },
-  rubocop = {
-    mason = "rubocop",
-    -- FreeBSD package name may need verification
-    pkg = "rubygem-rubocop",
-    gem = "rubocop",
-  },
-  clippy = {
-    -- FreeBSD package name may need verification
-    pkg = "rust-clippy",
-    rustup = "component add clippy",
-  },
+-- Linters managed via Mason (shellcheck and ruff are managed by mise; clippy by rustup)
+M.mason_linters = {
+  "luacheck",
+  "mypy",
+  "eslint_d",
+  "rubocop",
 }
 
 return M

@@ -2,23 +2,33 @@
 
 Cross-platform "dotfiles", currently supports:
 - FreeBSD
-- MacOS
+- macOS
 - Linux
 - Windows (MSYS2)
 
-## Installaton
+## Installation
 
 - Check out this repository into `~/.dotfiles`
-- Execute `~/.dotfiles/install.sh`
+- Execute `~/.dotfiles/install.sh` (or `make install`)
 
-If running on a supported platform, the matching `post_install.PLATFORM_NAME.sh` script will be executed.  
-These exist to ensure that the configured packages are present.
+`install.sh` is an idempotent POSIX `sh` bootstrapper that:
+- Links all top-level subdirectories to `${XDG_CONFIG_HOME:-~/.config}` (except `home`, whose contents link into `${HOME}` with a leading dot; `zsh/.zshenv` is also linked to `~/.zshenv`)
+- Installs minimal platform bootstrap packages (e.g. Homebrew formulae/casks on macOS, `pkg` on FreeBSD) and IBM Plex Mono
+- Installs declarative CLI/dev tools via [mise/conf.d/00-dotfiles.toml](mise/conf.d/00-dotfiles.toml) (`mise install`; per-machine `mise use --global` writes to gitignored `mise/config.toml`)
+- Syncs Neovim plugins (Lazy), Mason language servers/linters, and Tree-sitter parsers
+- Refreshes cached zsh completions and precompiled zsh scripts
+- Runs an optional `post_install.<Platform>.sh` hook if present and executable
 
-All scripts are idempotent.
+Useful flags:
+- `./install.sh --links-only` — only create/update symlinks
+- `./install.sh --skip-packages` — skip OS package manager, font, and mise installs
 
-All subdirectories are automatically linked to the standard XDG config location, typically `~/.config`, with the exception of `home`.  
-The `home` directory contents are instead linked directly into `$HOME` with a leading dot.  
-This is to support "legacy" packages that only look in the user's homedir for their config file/dir.
+## Development
+
+```sh
+# Lint shell scripts, Lua configs, zsh scripts/functions, JSON, and TOML
+make lint
+```
 
 -----
 *© 02026 Wilson Bilkovich*

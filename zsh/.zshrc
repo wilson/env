@@ -9,17 +9,8 @@ if [[ -z "${ZDOTDIR}" ]]; then
   return 1
 fi
 
-# Configure and initialize completion system
-zstyle ':completion:*:*:*:*:*files' ignored-patterns 'app.json'
-zstyle ':completion:*' completer _complete _ignored _prefix
-autoload -Uz compinit
-compinit -d "${ZDOTDIR}/.zcompdump"
-
-# TODO - This actually results in the _git completion being the "bash wrapper" vs. the native zsh version.
-# This is slightly irritating to fix because "site-functions" wins in general.
-# symlink the correct zsh-native "_git" into ZDOTDIR/completions/ so that it wins.
-#
-# First try Homebrew completion locations if available
+# Configure completion search paths before initializing compinit.
+# First add Homebrew or system completion locations if available.
 if [[ -n "${HOMEBREW_PREFIX}" ]]; then
   brew_completions=(
     "${HOMEBREW_PREFIX}/share/zsh/site-functions"
@@ -51,11 +42,17 @@ fi
 local fpath_local="${ZDOTDIR}/functions"
 local compdir_local="${ZDOTDIR}/completions"
 if [[ ! -f "${compdir_local}/.generated" ]]; then
-  echo -e "Shell completion cache not found. Run 'zsh-completion-cache' to generate it.\n" >&2
+  echo -e "Shell completion cache not found. Run 'zsh-cache-completions' to generate it.\n" >&2
 fi
-# Prepend function and completion dirs to any of the ones found above
+# Prepend local function and cached completion dirs so they take precedence over system/brew paths
 fpath=("${fpath_local}" "${compdir_local}" $fpath)
 autoload -Uz "${fpath_local}"/*(N.:t) # Handle the dir being empty, match only local files, return just the filenames
+
+# Configure and initialize completion system
+zstyle ':completion:*:*:*:*:*files' ignored-patterns 'app.json'
+zstyle ':completion:*' completer _complete _ignored _prefix
+autoload -Uz compinit
+compinit -d "${ZDOTDIR}/.zcompdump"
 
 # Load aliases. Functions are autoloaded by name
 [[ -f "${ZDOTDIR}/.aliases.zsh" ]] && source "${ZDOTDIR}/.aliases.zsh"
@@ -75,8 +72,7 @@ if (( "${+commands[volta]}" )); then
   volta-autohint # Run once when shell starts
 fi
 
-# mise
-# TODO - This sets up both completions and paths, split that so the completions can be cached
+# mise (completions are cached separately via zsh-cache-completions)
 if (( "${+commands[mise]}" )); then
   eval "$(${commands[mise]} activate zsh)"
 fi

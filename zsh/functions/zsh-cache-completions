@@ -1,42 +1,99 @@
 #!/usr/bin/env zsh
-# Update cached zsh completions for various utilities
-# This avoids the need to call "eval" during normal shell startup
-# (At the cost of having two places to update when adding or removing such a utility)
+# Update cached zsh completions for installed utilities.
+# This avoids calling "eval" during interactive shell startup, and ensures
+# completions work uniformly whether a tool came from mise, Homebrew, or pkg.
 
 local compdir_local="${ZDOTDIR}/completions"
 [[ ! -d "${compdir_local}" ]] && { echo -e "Unable to find zsh completion cache directory at ${compdir_local}, aborting.\n" >&2; return 1; }
 
-if (( "${+commands[uv]}" )); then
-  "${commands[uv]}" generate-shell-completion zsh >| "${compdir_local}/_uv"
-  echo "Updated UV completions."
+# Helper: generate completion into a temp file before replacing the target,
+# so a failed invocation never leaves an empty or broken completion file behind.
+local _cache_comp_tmp
+_cache_comp() {
+  local name="$1"
+  local target="${compdir_local}/_${name}"
+  shift
+  _cache_comp_tmp=$(mktemp) || return 1
+  if "$@" > "${_cache_comp_tmp}" 2>/dev/null && [[ -s "${_cache_comp_tmp}" ]]; then
+    chmod 644 "${_cache_comp_tmp}"
+    mv -f "${_cache_comp_tmp}" "${target}"
+    echo "Updated ${name} completions."
+  else
+    rm -f "${_cache_comp_tmp}"
+    echo "Warning: failed to generate completions for ${name}." >&2
+  fi
+}
+
+# Prefer zsh's native _git completion over git's bash-completion wrapper
+# (e.g. Homebrew's site-functions/_git) by symlinking it into our higher-priority dir.
+local native_git_comp
+for native_git_comp in \
+  "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/functions/_git" \
+  "/usr/local/share/zsh/functions/_git" \
+  "/usr/share/zsh/${ZSH_VERSION}/functions/_git"; do
+  if [[ -f "${native_git_comp}" ]]; then
+    ln -sfn "${native_git_comp}" "${compdir_local}/_git"
+    echo "Linked native zsh _git completion (${native_git_comp})."
+    break
+  fi
+done
+
+if (( ${+commands[mise]} )); then
+  _cache_comp mise "${commands[mise]}" completion zsh
 fi
 
-# TODO - "mise activate" duplicates this
-# The path manipulation and the completion setup need splitting before this is useful
-# if (( "${+commands[mise]}" )); then
-#   "${commands[mise]}" completion zsh >| "${compdir_local}/_mise"
-#   echo "Updated Mise completions."
-# fi
-
-if (( "${+commands[rustup]}" )); then
-  "${commands[rustup]}" completions zsh >| "${compdir_local}/_rustup"
-  echo "Updated Rustup completions."
+if (( ${+commands[uv]} )); then
+  _cache_comp uv "${commands[uv]}" generate-shell-completion zsh
 fi
 
-if (( "${+commands[volta]}" )); then
-  "${commands[volta]}" completions zsh >| "${compdir_local}/_volta"
-  echo "Updated Volta completions."
+if (( ${+commands[uvx]} )); then
+  _cache_comp uvx "${commands[uvx]}" --generate-shell-completion zsh
 fi
 
-if (( "${+commands[orbctl]}" )); then
+if (( ${+commands[ruff]} )); then
+  _cache_comp ruff "${commands[ruff]}" generate-shell-completion zsh
+fi
+
+if (( ${+commands[ty]} )); then
+  _cache_comp ty "${commands[ty]}" generate-shell-completion zsh
+fi
+
+if (( ${+commands[rg]} )); then
+  _cache_comp rg "${commands[rg]}" --generate complete-zsh
+fi
+
+if (( ${+commands[tree-sitter]} )); then
+  _cache_comp tree-sitter "${commands[tree-sitter]}" complete --shell zsh
+fi
+
+if (( ${+commands[rustup]} )); then
+  _cache_comp rustup "${commands[rustup]}" completions zsh
+  _cache_comp cargo "${commands[rustup]}" completions zsh cargo
+fi
+
+if (( ${+commands[volta]} )); then
+  _cache_comp volta "${commands[volta]}" completions zsh
+fi
+
+if (( ${+commands[luarocks]} )); then
+  _cache_comp luarocks "${commands[luarocks]}" completion zsh
+fi
+
+if (( ${+commands[wezterm]} )); then
+  _cache_comp wezterm "${commands[wezterm]}" shell-completion --shell zsh
+fi
+
+if (( ${+commands[orbctl]} )); then
   local orbstack_comp_dir="${HOME}/.orbstack/shell/completions/zsh"
   if [[ -d "${orbstack_comp_dir}" ]]; then
     cp "${orbstack_comp_dir}"/_*(N) "${compdir_local}/"
     echo "Updated OrbStack completions."
   else
-    echo -e "OrbStack appears to be present, but ${orbstack_comp_dir} was not found. Skipping OrbStack completion cache.\n ">&2
+    echo -e "OrbStack appears to be present, but ${orbstack_comp_dir} was not found. Skipping OrbStack completion cache.\n" >&2
   fi
 fi
+
+unfunction _cache_comp 2>/dev/null
 
 # Force compinit to rebuild the cache on next launch
 rm -f "${ZDOTDIR}/.zcompdump"*(N)
