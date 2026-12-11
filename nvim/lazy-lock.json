@@ -13,7 +13,7 @@
   "nvim-lspconfig": { "branch": "master", "commit": "06aa01dd2fbc5ae0b0da17789c04d1a2c793e731" },
   "nvim-treesitter-textobjects": { "branch": "main", "commit": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187" },
   "render-markdown.nvim": { "branch": "main", "commit": "d0eec75532054052517b493f70d9e804fb40a35c" },
-  "schemastore.nvim": { "branch": "main", "commit": "966d58c6cf5007a5ba3f668956a8a14c98aac34a" },
+  "schemastore.nvim": { "branch": "main", "commit": "a02148073a242717b74c814b3f309ac96178d1ca" },
   "tree-sitter-manager.nvim": { "branch": "main", "commit": "81d83444d3ad56f613b70510a54313b44963a868" },
   "vim-moonfly-colors": { "branch": "master", "commit": "2c883835f5b7b380a0a9e80695c420f7efebdfe4" }
 }
