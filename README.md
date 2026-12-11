@@ -20,8 +20,9 @@ Cross-platform "dotfiles", currently supports:
 - Runs an optional `post_install.<Platform>.sh` hook if present and executable
 
 Useful flags:
-- `./install.sh --links-only` — only create/update symlinks
-- `./install.sh --skip-packages` — skip OS package manager, font, and mise installs
+- `./install.sh -n` / `--dry-run` — preview planned actions without making changes
+- `./install.sh --only <stages>` — run only specific stages (`links`, `packages`, `mise`, `fonts`, `neovim`, `zsh`)
+- `./install.sh --skip <stages>` — skip specific stages (comma-separated or repeatable)
 
 ## Development
 

@@ -11,27 +11,115 @@ DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
 
 IBM_PLEX_REPO="https://github.com/IBM/plex"
 
-LINKS_ONLY=0
-SKIP_PACKAGES=0
+ALL_STAGES="links packages mise fonts neovim zsh"
+ONLY_STAGES=""
+SKIP_STAGES=""
+DRY_RUN=0
 
 usage() {
   cat << 'EOF'
 Usage: install.sh [options]
 
-Idempotently link dotfiles and bootstrap core CLI, Mise, Neovim, font, and zsh tooling.
+Idempotently link dotfiles and bootstrap core OS packages, Mise tools,
+IBM Plex Mono, Neovim, and zsh tooling.
 
 Options:
-  --links-only     Only create/update dotfiles symlinks
-  --skip-packages  Skip OS package manager, font, and mise tool installations
+  --only <stages>  Run only the listed stages (comma-separated or repeatable)
+  --skip <stages>  Skip the listed stages (comma-separated or repeatable)
+  -n, --dry-run    Preview planned actions without modifying the system
   -h, --help       Show this help message
+
+Stages:
+  links, packages, mise, fonts, neovim, zsh
 EOF
+}
+
+is_valid_stage() {
+  case " ${ALL_STAGES} " in
+    *" ${1} "*) return 0 ;;
+    *)          return 1 ;;
+  esac
+}
+
+append_stages() {
+  _target="${1}"
+  _raw="${2}"
+
+  case "${_raw}" in
+    ""|,*|*,|*,,*)
+      printf 'Error: invalid stage list: %s\n' "${_raw}" >&2
+      printf 'Valid stages: %s\n' "${ALL_STAGES}" >&2
+      exit 1
+      ;;
+  esac
+
+  _old_ifs="${IFS}"
+  IFS=","
+  set -f
+  # shellcheck disable=SC2086
+  set -- ${_raw}
+  set +f
+  IFS="${_old_ifs}"
+
+  for _stage in "$@"; do
+    if ! is_valid_stage "${_stage}"; then
+      printf 'Error: unknown stage: %s\n' "${_stage}" >&2
+      printf 'Valid stages: %s\n' "${ALL_STAGES}" >&2
+      exit 1
+    fi
+    if [ "${_target}" = "only" ]; then
+      ONLY_STAGES="${ONLY_STAGES} ${_stage}"
+    else
+      SKIP_STAGES="${SKIP_STAGES} ${_stage}"
+    fi
+  done
+}
+
+should_run() {
+  _stage="${1}"
+  if [ -n "${ONLY_STAGES}" ]; then
+    case " ${ONLY_STAGES} " in
+      *" ${_stage} "*) return 0 ;;
+      *)               return 1 ;;
+    esac
+  fi
+  case " ${SKIP_STAGES} " in
+    *" ${_stage} "*) return 1 ;;
+    *)               return 0 ;;
+  esac
 }
 
 while [ "$#" -gt 0 ]; do
   case "${1}" in
-    --links-only)    LINKS_ONLY=1 ;;
-    --skip-packages) SKIP_PACKAGES=1 ;;
-    -h|--help)       usage; exit 0 ;;
+    --only)
+      if [ "$#" -lt 2 ]; then
+        printf 'Error: --only requires a stage list.\n' >&2
+        exit 1
+      fi
+      append_stages only "${2}"
+      shift
+      ;;
+    --only=*)
+      append_stages only "${1#--only=}"
+      ;;
+    --skip)
+      if [ "$#" -lt 2 ]; then
+        printf 'Error: --skip requires a stage list.\n' >&2
+        exit 1
+      fi
+      append_stages skip "${2}"
+      shift
+      ;;
+    --skip=*)
+      append_stages skip "${1#--skip=}"
+      ;;
+    -n|--dry-run)
+      DRY_RUN=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
     *)
       printf 'Error: unknown option: %s\n' "${1}" >&2
       usage >&2
@@ -41,6 +129,11 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+if [ -n "${ONLY_STAGES}" ] && [ -n "${SKIP_STAGES}" ]; then
+  printf 'Error: --only and --skip cannot be combined.\n' >&2
+  exit 1
+fi
+
 if [ ! -d "${DOTFILES_DIR}" ]; then
   printf 'Error: expected dotfiles directory %s was not found.\n' "${DOTFILES_DIR}" >&2
   exit 1
@@ -48,6 +141,7 @@ fi
 
 info() { printf '==> %s\n' "$*"; }
 warn() { printf 'Warning: %s\n' "$*" >&2; }
+dry()  { printf '[dry-run] %s\n' "$*"; }
 
 detect_platform() {
   _uname="$(uname -s)"
@@ -66,16 +160,31 @@ detect_platform() {
   esac
 }
 
+prepend_mise_shims() {
+  _mise_shims="${DATA_DIR}/mise/shims"
+  if [ -d "${_mise_shims}" ]; then
+    case ":${PATH}:" in
+      *":${_mise_shims}:"*) ;;
+      *)
+        PATH="${_mise_shims}:${PATH}"
+        export PATH
+        ;;
+    esac
+  fi
+}
+
 # Safely link src -> dst without silently nesting symlinks inside an existing real directory.
 link_target() {
   _src="${1}"
   _dst="${2}"
 
-  mkdir -p "$(dirname "${_dst}")"
-
   if [ -L "${_dst}" ]; then
     _cur="$(readlink "${_dst}" || true)"
     if [ "${_cur}" = "${_src}" ]; then
+      return 0
+    fi
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "Would update symlink ${_dst} -> ${_src} (currently ${_cur})"
       return 0
     fi
     ln -sfn "${_src}" "${_dst}"
@@ -84,16 +193,28 @@ link_target() {
 
   if [ -e "${_dst}" ]; then
     _backup="${_dst}.bak.$(date +%Y%m%d%H%M%S)"
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "Would back up ${_dst} to ${_backup} and link ${_src}"
+      return 0
+    fi
     warn "Moving existing ${_dst} aside to ${_backup} before linking ${_src}"
     mv "${_dst}" "${_backup}"
   fi
 
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    dry "Would create symlink ${_dst} -> ${_src}"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "${_dst}")"
   ln -s "${_src}" "${_dst}"
 }
 
 link_dotfiles() {
   info "Linking dotfiles from ${DOTFILES_DIR}"
-  mkdir -p "${CONFIG_DIR}"
+  if [ "${DRY_RUN}" -eq 0 ]; then
+    mkdir -p "${CONFIG_DIR}"
+  fi
 
   for _pkg in "${DOTFILES_DIR}"/*/; do
     [ -d "${_pkg}" ] || continue
@@ -129,6 +250,10 @@ link_dotfiles() {
 brew_ensure_formula() {
   _formula="${1}"
   if ! brew list --formula "${_formula}" >/dev/null 2>&1; then
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "Would install Homebrew formula: ${_formula}"
+      return 0
+    fi
     info "Installing Homebrew formula: ${_formula}"
     brew install "${_formula}"
   fi
@@ -141,6 +266,10 @@ brew_ensure_cask() {
     return 0
   fi
   if [ -n "${_app_path}" ] && [ -e "${_app_path}" ]; then
+    return 0
+  fi
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    dry "Would install Homebrew cask: ${_cask}"
     return 0
   fi
   info "Installing Homebrew cask: ${_cask}"
@@ -184,15 +313,19 @@ install_os_packages() {
         fi
       done
       if [ -n "${_missing_pkgs}" ]; then
-        info "Installing missing FreeBSD packages:${_missing_pkgs}"
-        if [ "$(id -u)" -eq 0 ]; then
-          # shellcheck disable=SC2086
-          pkg install -y ${_missing_pkgs}
-        elif command -v sudo >/dev/null 2>&1; then
-          # shellcheck disable=SC2086
-          sudo pkg install -y ${_missing_pkgs}
+        if [ "${DRY_RUN}" -eq 1 ]; then
+          dry "Would install FreeBSD packages:${_missing_pkgs}"
         else
-          warn "Run as root or install sudo to install:${_missing_pkgs}"
+          info "Installing missing FreeBSD packages:${_missing_pkgs}"
+          if [ "$(id -u)" -eq 0 ]; then
+            # shellcheck disable=SC2086
+            pkg install -y ${_missing_pkgs}
+          elif command -v sudo >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            sudo pkg install -y ${_missing_pkgs}
+          else
+            warn "Run as root or install sudo to install:${_missing_pkgs}"
+          fi
         fi
       fi
       if ! command -v mise >/dev/null 2>&1; then
@@ -293,6 +426,11 @@ install_fonts() {
     return 0
   fi
 
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    dry "Would download IBM Plex Mono ${_plex_ver} into ${_font_dir}"
+    return 0
+  fi
+
   _plex_url="${IBM_PLEX_REPO}/releases/download/@ibm/plex-mono@${_plex_ver}/ibm-plex-mono.zip"
   _tmp_dir="$(mktemp -d)"
   _archive="${_tmp_dir}/ibm-plex-mono.zip"
@@ -314,24 +452,47 @@ install_fonts() {
 
 install_mise_tools() {
   if ! command -v mise >/dev/null 2>&1; then
-    warn "mise not found; skipping mise tool installation."
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "mise not currently installed; would run 'mise install' after OS packages"
+    else
+      warn "mise not found; skipping mise tool installation."
+    fi
+    return 0
+  fi
+
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    info "Previewing mise tools under ${DOTFILES_DIR}/mise"
+    # Read DOTFILES_DIR/mise directly so dry-run works even before symlinks exist.
+    MISE_CONFIG_DIR="${DOTFILES_DIR}/mise" mise install --dry-run
     return 0
   fi
 
   info "Installing tools configured under ${CONFIG_DIR}/mise via mise"
   mise install
-
-  # Make newly installed shims immediately visible to subsequent stages.
-  _mise_shims="${DATA_DIR}/mise/shims"
-  if [ -d "${_mise_shims}" ]; then
-    PATH="${_mise_shims}:${PATH}"
-    export PATH
-  fi
+  prepend_mise_shims
 }
 
 setup_neovim() {
   if ! command -v nvim >/dev/null 2>&1; then
-    warn "Neovim not found; skipping Neovim plugin, Mason, and Tree-sitter setup."
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "nvim not currently installed; would sync Lazy plugins, Mason packages, and Tree-sitter parsers"
+    else
+      warn "Neovim not found; skipping Neovim plugin, Mason, and Tree-sitter setup."
+    fi
+    return 0
+  fi
+
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    info "Checking Neovim setup"
+    dry "Would sync Neovim plugins via Lazy"
+    dry "Would ensure Mason language servers and linters are installed"
+    if command -v rustup >/dev/null 2>&1; then
+      case "$(rustup component list --installed 2>/dev/null || true)" in
+        *clippy*) ;;
+        *) dry "Would install rustup clippy component" ;;
+      esac
+    fi
+    dry "Would ensure non-bundled Tree-sitter parsers are installed"
     return 0
   fi
 
@@ -343,12 +504,13 @@ setup_neovim() {
     local ok_langs, langs = pcall(require, "custom.languages")
     local ok_reg, reg = pcall(require, "mason-registry")
     local ok_mlsp, mlsp = pcall(require, "mason-lspconfig")
-    if not (ok_langs and ok_reg and ok_mlsp) then
+    local ok_cmd, mcmd = pcall(require, "mason.api.command")
+    if not (ok_langs and ok_reg and ok_mlsp and ok_cmd) then
       return
     end
     reg.refresh()
     if #reg.get_all_package_names() == 0 then
-      vim.cmd("MasonUpdate")
+      mcmd.MasonUpdate()
       reg.refresh()
     end
     local map = mlsp.get_mappings().lspconfig_to_package
@@ -372,7 +534,9 @@ setup_neovim() {
       end
     end
     if #missing > 0 then
-      vim.cmd("MasonInstall " .. table.concat(missing, " "))
+      io.write("Installing missing Mason packages: " .. table.concat(missing, ", ") .. "\n")
+      io.flush()
+      mcmd.MasonInstall(missing, { quiet = true })
     end
   ' -c 'qa!'
 
@@ -401,6 +565,8 @@ setup_neovim() {
         end
       end
       if #missing > 0 then
+        io.write("Installing missing Tree-sitter parsers: " .. table.concat(missing, ", ") .. "\n")
+        io.flush()
         vim.cmd("TSInstallSync " .. table.concat(missing, " "))
       end
     ' -c 'qa!'
@@ -411,6 +577,14 @@ setup_neovim() {
 
 setup_zsh() {
   if ! command -v zsh >/dev/null 2>&1; then
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "zsh not currently installed; would refresh completion cache and precompiled scripts"
+    fi
+    return 0
+  fi
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    info "Checking zsh setup"
+    dry "Would refresh zsh completion cache and precompiled scripts"
     return 0
   fi
   _zdotdir="${CONFIG_DIR}/zsh"
@@ -429,29 +603,32 @@ setup_zsh() {
 
 main() {
   detect_platform
-  link_dotfiles
+  prepend_mise_shims
 
-  if [ "${LINKS_ONLY}" -eq 1 ]; then
-    info "Done (--links-only)."
-    return 0
+  if should_run links;    then link_dotfiles;       fi
+  if should_run packages; then install_os_packages; fi
+  if should_run mise;     then install_mise_tools;  fi
+  if should_run fonts;    then install_fonts;       fi
+  if should_run neovim;   then setup_neovim;        fi
+  if should_run zsh;      then setup_zsh;           fi
+
+  if [ -z "${ONLY_STAGES}" ]; then
+    _post_install="${DOTFILES_DIR}/post_install.${PLATFORM}.sh"
+    if [ -x "${_post_install}" ]; then
+      if [ "${DRY_RUN}" -eq 1 ]; then
+        dry "Would run platform hook: ${_post_install}"
+      else
+        info "Running platform hook ${_post_install}"
+        "${_post_install}"
+      fi
+    fi
   fi
 
-  if [ "${SKIP_PACKAGES}" -eq 0 ]; then
-    install_os_packages
-    install_mise_tools
-    install_fonts
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    info "Dry run complete (no changes were made)."
+  else
+    info "Dotfiles installation complete."
   fi
-
-  setup_neovim
-  setup_zsh
-
-  _post_install="${DOTFILES_DIR}/post_install.${PLATFORM}.sh"
-  if [ -x "${_post_install}" ]; then
-    info "Running platform hook ${_post_install}"
-    "${_post_install}"
-  fi
-
-  info "Dotfiles installation complete."
 }
 
 main
