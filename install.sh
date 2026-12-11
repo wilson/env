@@ -161,7 +161,7 @@ install_os_packages() {
       HOMEBREW_NO_INSTALL_CLEANUP=1
       export HOMEBREW_NO_ENV_HINTS HOMEBREW_NO_INSTALL_CLEANUP
 
-      for _formula in git zsh neovim mise wget2 curl rsync luacheck; do
+      for _formula in git zsh neovim mise wget2 curl rsync luacheck btop; do
         brew_ensure_formula "${_formula}"
       done
 
@@ -178,7 +178,7 @@ install_os_packages() {
       fi
       _missing_pkgs=""
       # Include ripgrep/jq/shellcheck via pkg as a fallback where aqua lacks FreeBSD binaries
-      for _pkg in git zsh neovim wget2 curl rsync luacheck ripgrep jq shellcheck; do
+      for _pkg in git zsh neovim wget2 curl rsync luacheck btop ripgrep jq shellcheck; do
         if ! pkg info -e "${_pkg}" >/dev/null 2>&1; then
           _missing_pkgs="${_missing_pkgs} ${_pkg}"
         fi
@@ -208,7 +208,7 @@ install_os_packages() {
           exit 1
         fi
         _missing_nix=""
-        for _tool in git zsh nvim wget2 curl mise luacheck make cc unzip; do
+        for _tool in git zsh nvim wget2 curl mise luacheck btop make cc unzip; do
           if ! command -v "${_tool}" >/dev/null 2>&1; then
             _missing_nix="${_missing_nix} ${_tool}"
           fi

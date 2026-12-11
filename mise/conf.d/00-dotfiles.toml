@@ -1,5 +1,4 @@
 [tools]
-btop = "latest"
 jq = "latest"
 ripgrep = "latest"
 ruff = "latest"
