@@ -118,6 +118,9 @@ M.server_settings = {
   },
   -- Ruby LSP configuration
   ruby_lsp = {
+    -- Scope to Bundler projects so ruby-lsp doesn't generate .ruby-lsp/ in non-Ruby repos
+    root_markers = { "Gemfile" },
+    workspace_required = true,
     init_options = {
       formatter = true,
     },
