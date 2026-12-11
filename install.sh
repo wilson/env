@@ -23,14 +23,14 @@ Usage: install.sh [options]
 Idempotently link dotfiles and bootstrap core OS packages, Mise tools,
 IBM Plex Mono, Neovim, and zsh tooling.
 
+Stages:
+  links, packages, mise, fonts, neovim, zsh
+
 Options:
   --only <stages>  Run only the listed stages (comma-separated or repeatable)
   --skip <stages>  Skip the listed stages (comma-separated or repeatable)
   -n, --dry-run    Preview planned actions without modifying the system
   -h, --help       Show this help message
-
-Stages:
-  links, packages, mise, fonts, neovim, zsh
 EOF
 }
 
