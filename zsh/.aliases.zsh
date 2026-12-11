@@ -11,6 +11,9 @@ alias sudo='sudo '
 alias nv='neovide --fork --reuse-instance'
 alias v="${VISUAL:-nvim}"
 
+# Navigation
+alias cdd='cd ~/.dotfiles'
+
 # ls config
 # (Irritatingly color support is not fully portable)
 if [[ "${OSTYPE}" == darwin* || "${OSTYPE}" == freebsd* ]]; then

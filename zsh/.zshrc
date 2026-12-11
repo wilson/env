@@ -77,6 +77,13 @@ if (( "${+commands[mise]}" )); then
   eval "$(${commands[mise]} activate zsh)"
 fi
 
+# Directory navigation
+# Explicitly NOT exported so subshells and third-party scripts never inherit CDPATH
+setopt AUTO_CD
+typeset -U cdpath
+typeset +x CDPATH
+cdpath=(. "${HOME}")
+
 # Shell history config
 # Explicitly NOT exported, so a nested non-zsh shell like bash doesn't clobber the history
 # A lesson learned from https://github.com/stapelberg/configfiles
