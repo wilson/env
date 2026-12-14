@@ -9,11 +9,11 @@
   "mini.ai": { "branch": "main", "commit": "813d10a43d5d4eda4816e6a27eb6bf6250f75ea8" },
   "nightfox.nvim": { "branch": "main", "commit": "4dacd3f0185a2227bdf3b6c0975a8f0bf87cac9a" },
   "nvim-cmp": { "branch": "main", "commit": "fe29aba4117227a6df637bc41e4b4fb4e98864a0" },
-  "nvim-lint": { "branch": "master", "commit": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a" },
-  "nvim-lspconfig": { "branch": "master", "commit": "679e0746bcc04d523235fe5c3af5a11bd5edf75d" },
+  "nvim-lint": { "branch": "master", "commit": "232133d6aac0863e839abd81260c37da4c03f051" },
+  "nvim-lspconfig": { "branch": "master", "commit": "be6090fa2c89e96c41a57daa7831e4061550ed2c" },
   "nvim-treesitter-textobjects": { "branch": "main", "commit": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187" },
   "render-markdown.nvim": { "branch": "main", "commit": "d0eec75532054052517b493f70d9e804fb40a35c" },
-  "schemastore.nvim": { "branch": "main", "commit": "a02148073a242717b74c814b3f309ac96178d1ca" },
+  "schemastore.nvim": { "branch": "main", "commit": "33f83ce6bf28286dcad3283cca304c8104d04420" },
   "tree-sitter-manager.nvim": { "branch": "main", "commit": "81d83444d3ad56f613b70510a54313b44963a868" },
   "vim-moonfly-colors": { "branch": "master", "commit": "2c883835f5b7b380a0a9e80695c420f7efebdfe4" }
 }
