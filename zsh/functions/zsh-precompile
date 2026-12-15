@@ -1,11 +1,21 @@
-#!/usr/bin/env zsh
+#autoload
 # Pre-compile zsh scripts for startup
-if [[ -z "${ZDOTDIR}" ]]; then
-  echo -e "Error: ZDOTDIR environment variable not configured. Aborting.\n" >&2
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+if [[ -z "${ZDOTDIR:-}" ]]; then
+  print -rlu2 -- "Error: ZDOTDIR environment variable not configured. Aborting." ""
   return 1
 fi
 
-rm -f "${ZDOTDIR}"/.*.zwc(N) # NULL_GLOB mode
+local -a old_zwc=("${ZDOTDIR}"/.*.zwc(N))
+if (( ${#old_zwc} > 0 )); then
+  command rm -f "${old_zwc[@]}"
+fi
+
+local f
 for f in "${ZDOTDIR}"/.{zshrc,zshenv,zprofile} "${ZDOTDIR}"/.*.zsh(N); do
-  [[ -f "${f}" ]] && zcompile "${f}"
+  if [[ -f "${f}" ]]; then
+    builtin zcompile "${f}"
+  fi
 done

@@ -1,11 +1,15 @@
-#!/usr/bin/env zsh
+#autoload
 # Easy access to global Python
 # This is a function instead of an alias to avoid early expansion
-local latest_python_dir=$(find_latest_python)
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+local latest_python_dir=""
+latest_python_dir="$(find-latest-python)"
 
 if [[ -n "${latest_python_dir}" && -x "${latest_python_dir}/bin/python3" ]]; then
-  "${latest_python_dir}/bin/python3" "$@"
+  command "${latest_python_dir}/bin/python3" "$@"
 else
-  echo -e "No UV Python found\n" >&2
+  print -rlu2 -- "No UV Python found" ""
   return 1
 fi

@@ -1,6 +1,8 @@
-#!/usr/bin/env zsh
+#autoload
 # Whitespace conformance meta-hammer
-#
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 # Same prefix as the override, global export as tab-completion reminder
 # TODO - It's a little quirky that this only now gets set when the function
 # is picked up by autoload. Minor chicken-and-egg issue to consider one day.
@@ -16,28 +18,33 @@ local -a exclude_dirs=(
 )
 
 local -a extensions
-if [[ -n "$CLEAN_FILE_EXTS" ]]; then
+if [[ -n "${CLEAN_FILE_EXTS:-}" ]]; then
   extensions=("${(@s/ /)CLEAN_FILE_EXTS}")
 else
   extensions=("${CLEAN_FILE_EXTS_DEFAULT[@]}")
 fi
 
+local d
 local -a prune_args=()
 for d in "${exclude_dirs[@]}"; do
   prune_args+=(-name "$d" -o)
 done
 prune_args[-1]=()
 
+local e
 local -a ext_args=()
 for e in "${extensions[@]}"; do
   ext_args+=(-name "$e" -o)
 done
 ext_args[-1]=()
 
-find "$target_dir" \
-  -type d \( "${prune_args[@]}" \) -prune -o \
-  -type f \( "${ext_args[@]}" \) \
-  -exec sed -i '' \
-    -e 's/[[:space:]]*$//' \
-    -e ':a' -e '/^\n*$/{$d;N;ba' -e '}' \
+local -a args=(
+  "${target_dir}"
+  -type d \( "${prune_args[@]}" \) -prune -o
+  -type f \( "${ext_args[@]}" \)
+  -exec sed -i ''
+    -e 's/[[:space:]]*$//'
+    -e ':a' -e '/^\n*$/{$d;N;ba' -e '}'
     -e '$a\' {} +
+)
+command find "${args[@]}"

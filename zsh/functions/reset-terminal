@@ -1,5 +1,8 @@
-#!/usr/bin/env zsh
+#autoload
 # Terminal utility to reset both title and colors
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 # Reset terminal title
 print -Pn "\e]0;\a"
 # Reset terminal colors

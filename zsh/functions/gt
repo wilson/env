@@ -1,17 +1,28 @@
-#!/usr/bin/env zsh
+#autoload
 # "Smart alias" for "git switch".
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+# Register completion if the completion system is loaded
+if (( ${+functions[compdef]} )); then
+  compdef _git gt=git-switch
+fi
 
 # Logic flow:
 # If the branch exists in neither refs/heads (local) nor refs/remotes (upstream),
 # then create it while switching to it.
 # Otherwise, switch to it, forcing --guess mode to avoid needing to qualify it
 # with the name of the remote. --guess automatically sets up tracking when needed.
-if (( $# == 1 )) && [[ $1 != -* ]] && \
-     [[ -z $(git for-each-ref --count=1 --format=1 \
-        "refs/heads/$1" "refs/remotes/*/$1" 2>/dev/null) ]]; then
-  git switch --create "$1"
+local -a args=(switch)
+if (( $# == 1 )) && [[ "$1" != -* ]] && \
+     [[ -z "$(command git for-each-ref --count=1 --format=1 \
+        "refs/heads/$1" "refs/remotes/*/$1" 2>/dev/null)" ]]; then
+  args+=(--create "$1")
+  command git "${args[@]}"
 else
-  git switch --guess "${@:--}"
+  args+=(--guess)
+  if (( $# == 0 )); then
+    args+=(-)
+  fi
+  command git "${args[@]}" "$@"
 fi
-
-compdef _git gt=git-switch

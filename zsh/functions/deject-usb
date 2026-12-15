@@ -1,27 +1,32 @@
-#!/usr/bin/env zsh
+#autoload
 # On macOS, eject all external disks.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 if ! (( ${+commands[diskutil]} )); then
-  echo -e "TODO: Currently only implemented on macOS.\n" >&2
+  print -rlu2 -- "TODO: Currently only implemented on macOS." ""
   return 1
 fi
 
 if ! (( ${+commands[jq]} )); then
-  echo -e "Relies on jq - 'brew install jq' before use.\n" >&2
+  print -rlu2 -- "Relies on jq - 'brew install jq' before use." ""
   return 1
 fi
 
-typeset -aU external_disks
+local -aU external_disks
+external_disks=(
+  ${(f)"$(command diskutil list -plist external physical \
+    | command plutil -convert json -o - - \
+    | command jq --raw-output '.WholeDisks[] | "/dev/" + .')"}
+)
 
-external_disks=($(diskutil list -plist external physical \
-    | plutil -convert json -o - - \
-    | jq --raw-output '.WholeDisks[] | "/dev/" + .'))
-
-if [[ ${#external_disks[@]} -eq 0 ]]; then
-  echo -e "No external physical disks found.\n" >&2
+if (( ${#external_disks} == 0 )); then
+  print -rlu2 -- "No external physical disks found." ""
   return 0
 fi
 
+local disk
 for disk in "${external_disks[@]}"; do
-  echo -e "Ejecting ${disk}." >&2
-  diskutil eject "${disk}"
+  print -rlu2 -- "Ejecting ${disk}." ""
+  command diskutil eject "${disk}"
 done

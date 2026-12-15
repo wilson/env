@@ -1,5 +1,8 @@
-#!/usr/bin/env zsh
+#autoload
 # Function to auto-activate uv venvs
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 local current_dir="${PWD}"
 local project_dir=""
 local venv_path=""
@@ -19,38 +22,47 @@ while [[ "${check_dir}" != "/" ]]; do
     break
   fi
 
-  check_dir="$(dirname "${check_dir}")"
+  # (:h is "head," drops the last path segment like dirname without forking)
+  check_dir="${check_dir:h}"
 done
 
 # Handle activation/deactivation logic
 if [[ -n "${venv_path}" ]]; then
   # Activate venv if found and not already active
-  if [[ "${VIRTUAL_ENV}" != "${venv_pat}h" ]]; then
-    echo "🔄  $(basename "${project_dir}")"
+  if [[ "${VIRTUAL_ENV:-}" != "${venv_path}" ]]; then
+    # (:t is "tail," keeps only the final path segment like basename without forking)
+    echo "🔄  ${project_dir:t}"
+    # Isolate third-party POSIX sh activate script from our strict zsh options
     # shellcheck source=/dev/null
-    source "${venv_path}/bin/activate"
+    emulate sh -c 'source "${venv_path}/bin/activate"'
   fi
 elif [[ -n "${project_dir}" ]]; then
   # Project found but no venv - suggest creating one
   if [[ -f "${project_dir}/.python-version" ]]; then
-    python_version="$(tr -d '[:space:]' < "${project_dir}/.python-version")"
+    # ($(<file) reads natively in zsh; // strips all whitespace without forking tr)
+    python_version="${$(<"${project_dir}/.python-version")//[[:space:]]/}"
 
     # If it's a Python version format, suggest installing it
     if [[ "${python_version}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
       echo "📌  Found Python version in .python-version: ${python_version}"
-      if ! uv python list | grep -q "cpython-${python_version}-.*[^<download available>]"; then
+      # Capture output first to avoid `grep -q` triggering SIGPIPE (141) under pipe_fail
+      local py_list=""
+      py_list="$(command uv python list)"
+      if ! command grep -q "cpython-${python_version}-.*[^<download available>]" <<< "${py_list}"; then
         echo "ℹ️  Install Python: uv python install ${python_version}"
       fi
       echo "ℹ️  Create venv: uv venv -p ${python_version} .venv"
     else
-      echo "ℹ️  No venv found for project: $(basename "${project_dir}")"
+      echo "ℹ️  No venv found for project: ${project_dir:t}"
       echo "    Create with: uv venv .venv"
     fi
   else
     echo "ℹ️  Project found, create venv with: uv venv .venv"
   fi
-elif [[ -n "${VIRTUAL_ENV}" ]]; then
+elif [[ -n "${VIRTUAL_ENV:-}" ]]; then
   # Deactivate if we're in a venv but have left any project directory
   echo "🔄  Deactivating venv"
-  deactivate
+  if (( ${+functions[deactivate]} )); then
+    emulate sh -c 'deactivate'
+  fi
 fi

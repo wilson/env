@@ -1,15 +1,30 @@
-#!/usr/bin/env zsh
+#autoload
 # Random string generator - optimized version
-local length=${1:-32}
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+local length="${1:-32}"
+if [[ "${length}" != <-> ]] || (( length <= 0 )); then
+  print -rlu2 -- "Error: length must be a positive integer (got '${length}')." ""
+  return 1
+fi
+
 local chars='a-zA-Z0-9'
 local -x LC_ALL=C
+local result=""
+local chunk=""
 
-# Try urandom first (faster) with fallback to openssl (more compatible)
+# Avoid piping infinite/oversized streams into `head`, which triggers SIGPIPE (141) under pipe_fail
 if (( ${+commands[openssl]} )); then
-  # OpenSSL method (no fallback needed as it's reliable on macOS)
-  openssl rand -base64 $((length * 2)) | tr -dc $chars | head -c ${length}
+  while (( ${#result} < length )); do
+    chunk="$(command openssl rand -base64 $(( (length - ${#result}) * 2 )) | command tr -dc "${chars}")"
+    result+="${chunk}"
+  done
 else
-  # Direct /dev/urandom method (fallback)
-  cat /dev/urandom | tr -dc $chars | head -c ${length}
+  while (( ${#result} < length )); do
+    chunk="$(command dd if=/dev/urandom bs=$(( (length - ${#result}) * 8 )) count=1 2>/dev/null | command tr -dc "${chars}")"
+    result+="${chunk}"
+  done
 fi
-echo # Add newline
+
+print -r -- "${result[1,${length}]}"

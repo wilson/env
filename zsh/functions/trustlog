@@ -1,18 +1,35 @@
-#!/usr/bin/env zsh
+#autoload
 # Query the TCC daemon log for events related to a particular application.
 # Useful to debug repeated requests to allow access to directories.
 # Currently shows the last 24 hours, possibly worth parameterizing.
+# Any remaining arguments are passed through to `/usr/bin/log show`.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 local log_util_path="/usr/bin/log"
-if [[ ! -x "${log_util_path}" ]] ; then
-  echo -e "'log' command not found, this function is specific to macOS.\n" >&2
+if [[ ! -x "${log_util_path}" ]]; then
+  print -rlu2 -- "'log' command not found, this function is specific to macOS." ""
   return 1
 fi
 
 local timespan="24h"
-local query="$1"
-if [[ -z "$query" ]]; then
-  echo -e "No application name specified, showing full tccd debug log.\n" >&2
-  ${log_util_path} show --predicate "process == \"tccd\"" --debug --last "${timespan}"
-else
-  ${log_util_path} show --predicate "process == \"tccd\" and eventMessage CONTAINS[c] \"${query}\"" --debug --last "${timespan}"
+local query=""
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  query="$1"
+  shift
 fi
+
+local predicate='process == "tccd"'
+if [[ -z "${query}" ]]; then
+  print -rlu2 -- "No application name specified, showing full tccd debug log." ""
+else
+  predicate+=" and eventMessage CONTAINS[c] \"${query}\""
+fi
+
+local -a args=(
+  show
+  --predicate "${predicate}"
+  --debug
+  --last "${timespan}"
+)
+command "${log_util_path}" "${args[@]}" "$@"

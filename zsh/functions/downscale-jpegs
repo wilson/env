@@ -1,22 +1,38 @@
-#!/usr/bin/env zsh
+#autoload
 # Uses libvips to downscale all JPEG files in the current directory.
 # Optional arguments are, respectively, the max dimension of the output (width or height, whichever is larger), and the JPEG quality level.
 # Max width/height defaults to 3200 pixels, quality to 85.
+# Any remaining arguments are passed through to `vipsthumbnail`.
 # Creates, if needed, a "downscaled" subdir for the output, and converts to sRGB colorspace.
 # No-op if no files match.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 if ! (( ${+commands[vipsthumbnail]} )); then
-  echo -e "'vipsthumbnail' command not found, install the libvips package.\n" >&2
+  print -rlu2 -- "'vipsthumbnail' command not found, install the libvips package." ""
   return 1
 fi
 
-local max_dim=${1:-3200}
-local quality=${2:-85}
-local out_dir="downscaled"
+local max_dim="3200"
+local quality="85"
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  max_dim="$1"
+  shift
+fi
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  quality="$1"
+  shift
+fi
 
-mkdir -p "${out_dir}"
+local out_dir="downscaled"
+local -a args=(
+  --size "${max_dim}"
+  --export-profile srgb
+  -o "${out_dir}/%s.jpg[Q=${quality},strip]"
+)
+
+command mkdir -p "${out_dir}"
+local img
 for img in *.{jpg,jpeg,JPG,JPEG,heic,HEIC,DNG,dng,png,PNG}(N); do
-  vipsthumbnail "${img}" \
-    --size "${max_dim}" \
-    --export-profile srgb \
-    -o "${out_dir}/%s.jpg[Q=${quality},strip]"
+  command vipsthumbnail "${img}" "${args[@]}" "$@"
 done

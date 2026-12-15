@@ -1,20 +1,42 @@
-#!/usr/bin/env zsh
+#autoload
 # Uses libvips to convert the input image to JPEG.
 # First two arguments are the input and output filename.
 # Optional third argument of JPEG quality level, defaults to 85.
+# Any remaining arguments are passed through to `vips jpegsave`.
 # Happily overwrites existing output files.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 if ! (( ${+commands[vips]} )); then
-  echo -e "'vips' command not found, install the libvips package.\n" >&2
+  print -rlu2 -- "'vips' command not found, install the libvips package." ""
   return 1
 fi
 
-local input_file="${1}"
-local output_file="${2}"
-local quality="${3:-85}"
+if (( $# < 2 )); then
+  print -rlu2 -- "Usage: convert-jpeg <input_file> <output_file> [quality] [vips args...]" ""
+  return 1
+fi
+
+local input_file="$1"
+local output_file="$2"
+shift 2
+
+local quality="85"
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  quality="$1"
+  shift
+fi
+
 if [[ ! -e "${input_file}" ]]; then
-  echo -e "'${input_file}' not found.\n" >&2
+  print -rlu2 -- "'${input_file}' not found." ""
   return 1
 fi
 
-vips jpegsave "${input_file}" "${output_file}" \
-  --Q "${quality}" --optimize-scans --optimize-coding --interlace
+local -a args=(
+  jpegsave "${input_file}" "${output_file}"
+  --Q "${quality}"
+  --optimize-scans
+  --optimize-coding
+  --interlace
+)
+command vips "${args[@]}" "$@"

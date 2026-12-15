@@ -1,19 +1,39 @@
-#!/usr/bin/env zsh
+#autoload
 # Convert a PDF to a rasterized version.
 # Necessary at times to avoid printer bugs, especially when the PDF contains Type 3 fonts.
 # Defaults to 300dpi, optional second argument overrides that.
+# Any remaining arguments are passed through to `gs`.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 if ! (( ${+commands[gs]} )); then
-  echo -e "'gs' command not found, install the Ghostscript package.\n" >&2
+  print -rlu2 -- "'gs' command not found, install the Ghostscript package." ""
+  return 1
+fi
+
+if (( $# < 1 )); then
+  print -rlu2 -- "Usage: pdf2raster <input.pdf> [dpi] [gs args...]" ""
   return 1
 fi
 
 local infile="$1"
-local outfile="${infile%.*}-raster.pdf"
-local dpi="${2:-300}"
+shift
 
-gs -sDEVICE=pdfimage24 \
-  -r"${dpi}" \
-  -dNOPAUSE -dBATCH -dQUIET \
-  -sOutputFile="${outfile}" \
-  "${infile}" && \
-  echo -e "Wrote $outfile\n" >&2
+local dpi="300"
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  dpi="$1"
+  shift
+fi
+
+local outfile="${infile%.*}-raster.pdf"
+local -a args=(
+  -sDEVICE=pdfimage24
+  -r"${dpi}"
+  -dNOPAUSE
+  -dBATCH
+  -dQUIET
+  -sOutputFile="${outfile}"
+)
+
+command gs "${args[@]}" "$@" "${infile}"
+print -rlu2 -- "Wrote ${outfile}" ""

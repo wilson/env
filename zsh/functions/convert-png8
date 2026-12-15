@@ -1,21 +1,42 @@
-#!/usr/bin/env zsh
+#autoload
 # Uses libvips to convert the input image to palettized 8-bit PNG.
 # First two arguments are the input and output filename.
 # Optional third argument of color palette size, defaults to 256.
+# Any remaining arguments are passed through to `vips pngsave`.
 # Happily overwrites existing output files.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
 if ! (( ${+commands[vips]} )); then
-  echo -e "'vips' command not found, install the libvips package.\n" >&2
+  print -rlu2 -- "'vips' command not found, install the libvips package." ""
   return 1
 fi
 
-local input_file="${1}"
-local output_file="${2}"
-local color_count="${3:-256}"
+if (( $# < 2 )); then
+  print -rlu2 -- "Usage: convert-png8 <input_file> <output_file> [color_count] [vips args...]" ""
+  return 1
+fi
+
+local input_file="$1"
+local output_file="$2"
+shift 2
+
+local color_count="256"
+if (( $# >= 1 )) && [[ "$1" != -* ]]; then
+  color_count="$1"
+  shift
+fi
+
 if [[ ! -e "${input_file}" ]]; then
-  echo -e "'${input_file}' not found.\n" >&2
+  print -rlu2 -- "'${input_file}' not found." ""
   return 1
 fi
 
-vips pngsave "${input_file}" "${output_file}" \
-  --palette --Q=100 --dither=1.0 \
+local -a args=(
+  pngsave "${input_file}" "${output_file}"
+  --palette
+  --Q=100
+  --dither=1.0
   --colours="${color_count}"
+)
+command vips "${args[@]}" "$@"
