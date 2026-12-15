@@ -38,6 +38,7 @@ function init.setup()
   _G.require_and_setup("custom.colors")
   _G.require_and_setup("custom.commands")
   _G.require_and_setup("custom.diagnostics")
+  _G.require_and_setup("custom.filetypes")
   _G.require_and_setup("custom.keymaps")
   _G.require_and_setup("custom.packages")
 end
