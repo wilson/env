@@ -1,0 +1,30 @@
+#autoload
+#
+# Use wget2 to fetch a single URI and all of its included resources.
+#
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+if ! (( ${+commands[wget2]} )); then
+  print -rlu2 -- "'wget2' command not found, install the wget2 package." ""
+  return 1
+fi
+
+if (( $# == 0 )); then
+  print -rlu2 -- "usage: wsnap [-P dir] [-D primary.tld,cdn.tld] [wget2-options...] <uri>" ""
+  return 2
+fi
+
+local -a args=(
+  --page-requisites
+  --span-hosts
+  --adjust-extension
+  --convert-links
+  --robots=off
+  --no-follow-sitemaps
+  --restrict-file-names=windows
+  --max-threads=2
+  --wait=0.2
+)
+
+command wget2 "${args[@]}" "$@"

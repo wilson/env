@@ -81,6 +81,9 @@ _zshrc_aliases() {
   alias flactags='metaflac --export-tags-to=-'
   alias rando='random-string'
   alias rm-art='eyeD3 --remove-images **/*.mp3'
+  # Query-string URLs often contain '?' which zsh would otherwise try to glob
+  alias wmirror='noglob wmirror'
+  alias wsnap='noglob wsnap'
 
   local yt_common_args='--batch-file=- --quiet --cookies-from-browser=chrome --console-title --default-search=auto --add-metadata --ignore-config --ignore-errors  --geo-bypass --no-playlist --playlist-random --hls-prefer-native --restrict-filenames --no-mtime --no-progress'
   alias yt="yt-dlp ${yt_common_args} --merge-output-format=mkv"
