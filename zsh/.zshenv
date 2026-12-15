@@ -4,75 +4,109 @@
 # Load order reminder: zshenv, zprofile, zshrc, zlogin
 # Global versions of each are evaluated before user dotfiles
 
-# Always use XDG style, even on legacy platforms
-# Two sets of braces here to support stripping a trailing slash if present
-# This would only occur on a misconfigured platform, but this normalizes it
-typeset -gx XDG_CONFIG_HOME="${${XDG_CONFIG_HOME:-${HOME}/.config}%/}"
-typeset -gx XDG_DATA_HOME="${${XDG_DATA_HOME:-${HOME}/.local/share}%/}"
-# Not a standard, but helps maintain consistency across this config
-# (:h is "head," drops the trailing "share" and gives us typically ~/.local)
-typeset -gx XDG_LOCAL_HOME="${XDG_DATA_HOME:h}"
-# The following are defaults, but ensure everything is set on platforms that happen to be spotty in XDG support.
-typeset -gx XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}"
-typeset -gx XDG_STATE_HOME="${XDG_STATE_HOME:-${XDG_LOCAL_HOME}/state}"
-# (Deliberately not setting XDG_RUNTIME_DIR, can't guarantee it has
-# the mandatory properties on systems that do not set it themselves.)
-
-# The only zsh file in $HOME is a symlink to this .zshenv
-# The symlink only needs to be followed on initial shell launch, subshells will inherit this
-typeset -x ZDOTDIR="${XDG_CONFIG_HOME}/zsh"
-
 # Block the OS (macOS in particular) from running /etc/zshrc or /etc/zprofile and mangling the PATH later on
 # Ignores global rc files on other platforms as well, which may have similar behaviors
+# Must stay outside emulate -L zsh functions so LOCAL_OPTIONS doesn't revert it
 unsetopt GLOBAL_RCS
 
-# Ensure path and PATH contain only unique entries
-typeset -U path PATH
+_zshenv_xdg() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
 
-# Core utility env variables
-typeset -x EDITOR="nvim"
-typeset -x VISUAL="${EDITOR}"
-typeset -x PAGER="less"
-# less config equivalent to: "--shift 5 --no-init --clear-screen --RAW-CONTROL-CHARACTERS
-# --chop-long-lines --squeeze-blank-lines --quit-if-one-screen --hilite-search
-# --hilite-unread --tilde +--ignore-case"
-typeset -x LESS="5XcRSsFgw~+i"
-typeset -x LC_CTYPE="en_US.UTF-8"
-typeset -x LANG="en_US.UTF-8"
+  # Always use XDG style, even on legacy platforms
+  # Two sets of braces here to support stripping a trailing slash if present
+  # This would only occur on a misconfigured platform, but this normalizes it
+  typeset -gx XDG_CONFIG_HOME="${${XDG_CONFIG_HOME:-${HOME}/.config}%/}"
+  typeset -gx XDG_DATA_HOME="${${XDG_DATA_HOME:-${HOME}/.local/share}%/}"
+  # Not a standard, but helps maintain consistency across this config
+  # (:h is "head," drops the trailing "share" and gives us typically ~/.local)
+  typeset -gx XDG_LOCAL_HOME="${XDG_DATA_HOME:h}"
+  # The following are defaults, but ensure everything is set on platforms that happen to be spotty in XDG support.
+  typeset -gx XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}"
+  typeset -gx XDG_STATE_HOME="${XDG_STATE_HOME:-${XDG_LOCAL_HOME}/state}"
+  # (Deliberately not setting XDG_RUNTIME_DIR, can't guarantee it has
+  # the mandatory properties on systems that do not set it themselves.)
 
-# MacOS-specific config
-if [[ "${OSTYPE}" == darwin* ]]; then
+  # The only zsh file in $HOME is a symlink to this .zshenv
+  # The symlink only needs to be followed on initial shell launch, subshells will inherit this
+  typeset -gx ZDOTDIR="${XDG_CONFIG_HOME}/zsh"
+}
+
+_zshenv_core() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
+
+  # Ensure path and PATH contain only unique entries
+  typeset -gU path PATH
+
+  # Core utility env variables
+  typeset -gx EDITOR="nvim"
+  typeset -gx VISUAL="${EDITOR}"
+  typeset -gx PAGER="less"
+  # less config equivalent to: "--shift 5 --no-init --clear-screen --RAW-CONTROL-CHARACTERS
+  # --chop-long-lines --squeeze-blank-lines --quit-if-one-screen --hilite-search
+  # --hilite-unread --tilde +--ignore-case"
+  typeset -gx LESS="5XcRSsFgw~+i"
+  typeset -gx LC_CTYPE="en_US.UTF-8"
+  typeset -gx LANG="en_US.UTF-8"
+}
+
+_zshenv_macos() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
+
+  [[ "${OSTYPE:-}" == darwin* ]] || return 0
+
   local macos_path_helper="/usr/libexec/path_helper"
   if [[ -x "${macos_path_helper}" ]]; then
     # Configure Apple's base system paths (including /etc/paths.d/)
-    eval "$(${macos_path_helper} -s)"
+    eval "$(command "${macos_path_helper}" -s)"
   fi
 
   # Prevent .DS_Store files in archives
-  typeset -x COPYFILE_DISABLE=true
+  typeset -gx COPYFILE_DISABLE=true
 
   # Include brew bindir in PATH if it exists.
   # (HOMEBREW_PREFIX is used by .devtools.zsh as well)
   # Deliberately no support for non-standard Homebrew install locations
   # TODO: Migrate Homebrew setup out of this block if using it on another platform ever makes sense
   if [[ -x /opt/homebrew/bin/brew ]]; then
-    typeset -x HOMEBREW_PREFIX="/opt/homebrew"
+    typeset -gx HOMEBREW_PREFIX="/opt/homebrew"
     if [[ -d "${HOMEBREW_PREFIX}" ]]; then
       path=("${HOMEBREW_PREFIX}/bin" "${HOMEBREW_PREFIX}/sbin" $path)
-      typeset -xi HOMEBREW_AUTO_UPDATE_SECS=43200 HOMEBREW_API_AUTO_UPDATE_SECS=300 HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS=7
-      typeset -x HOMEBREW_NO_EMOJI="true" HOMEBREW_NO_ENV_HINTS="true"
+      typeset -gxi HOMEBREW_AUTO_UPDATE_SECS=43200 HOMEBREW_API_AUTO_UPDATE_SECS=300 HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS=7
+      typeset -gx HOMEBREW_NO_EMOJI="true" HOMEBREW_NO_ENV_HINTS="true"
     fi
   fi
-fi
+}
 
-# Initialize all language support.
-[[ -f "${ZDOTDIR}/.devtools.zsh" ]] && source "${ZDOTDIR}/.devtools.zsh"
-# Miscellaneous utilities that aren't worth their own supporting file
-# (Includes cloud-related tools)
-[[ -f "${ZDOTDIR}/.misctools.zsh" ]] && source "${ZDOTDIR}/.misctools.zsh"
+_zshenv_init() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
 
-# Add XDG local bin path if present
-# Last on purpose
-if [[ -d "${XDG_LOCAL_HOME}/bin" ]]; then
-  path=("${XDG_LOCAL_HOME}/bin" $path)
-fi
+  _zshenv_xdg
+  _zshenv_core
+  _zshenv_macos
+
+  # Initialize all language support.
+  if [[ -f "${ZDOTDIR}/.devtools.zsh" ]]; then
+    source "${ZDOTDIR}/.devtools.zsh"
+  fi
+  # Miscellaneous utilities that aren't worth their own supporting file
+  # (Includes cloud-related tools)
+  if [[ -f "${ZDOTDIR}/.misctools.zsh" ]]; then
+    source "${ZDOTDIR}/.misctools.zsh"
+  fi
+
+  # Add XDG local bin path if present
+  # Last on purpose
+  if [[ -d "${XDG_LOCAL_HOME}/bin" ]]; then
+    path=("${XDG_LOCAL_HOME}/bin" $path)
+  fi
+}
+
+{
+  _zshenv_init
+} always {
+  unfunction _zshenv_xdg _zshenv_core _zshenv_macos _zshenv_init 2>/dev/null
+}
