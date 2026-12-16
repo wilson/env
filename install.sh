@@ -314,9 +314,9 @@ install_os_packages() {
       done
       if [ -n "${_missing_pkgs}" ]; then
         if [ "${DRY_RUN}" -eq 1 ]; then
-          dry "Would install FreeBSD packages:${_missing_pkgs}"
+          dry "Would install FreeBSD packages: ${_missing_pkgs}"
         else
-          info "Installing missing FreeBSD packages:${_missing_pkgs}"
+          info "Installing missing FreeBSD packages: ${_missing_pkgs}"
           if [ "$(id -u)" -eq 0 ]; then
             # shellcheck disable=SC2086
             pkg install -y ${_missing_pkgs}
@@ -324,7 +324,7 @@ install_os_packages() {
             # shellcheck disable=SC2086
             sudo pkg install -y ${_missing_pkgs}
           else
-            warn "Run as root or install sudo to install:${_missing_pkgs}"
+            warn "Run as root or install sudo to install: ${_missing_pkgs}"
           fi
         fi
       fi
@@ -337,7 +337,7 @@ install_os_packages() {
       if [ -f /etc/NIXOS ]; then
         if [ -z "${NIX_LD:-}" ] && [ ! -e /run/current-system/sw/share/nix-ld/lib/ld.so ]; then
           printf 'Error: nix-ld is not enabled on this NixOS host.\n' >&2
-          printf 'Enable programs.nix-ld.enable = true in your NixOS config so mise, uv, and Mason prebuilt binaries can execute.\n' >&2
+          printf 'Set programs.nix-ld.enable = true in NixOS so mise, uv, and Mason prebuilt binaries can execute.\n' >&2
           exit 1
         fi
         _missing_nix=""
@@ -347,7 +347,7 @@ install_os_packages() {
           fi
         done
         if [ -n "${_missing_nix}" ]; then
-          warn "Missing NixOS base tools:${_missing_nix} (declare them in your NixOS systemPackages/flake)."
+          warn "Missing NixOS base tools: ${_missing_nix} (declare them in your NixOS systemPackages/flake)."
         fi
       else
         warn "OS package installation is not yet implemented for non-NixOS Linux; skipping."
