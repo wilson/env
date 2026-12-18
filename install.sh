@@ -11,7 +11,8 @@ DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
 
 IBM_PLEX_REPO="https://github.com/IBM/plex"
 
-ALL_STAGES="links packages mise fonts neovim zsh"
+# TODO - If mise supports OpenTofu on FreeBSD as well, merge setup_opentofu into install_mise_tools
+ALL_STAGES="links packages mise fonts neovim zsh opentofu"
 ONLY_STAGES=""
 SKIP_STAGES=""
 DRY_RUN=0
@@ -472,6 +473,26 @@ install_mise_tools() {
   prepend_mise_shims
 }
 
+setup_opentofu() {
+  if ! command -v tofu >/dev/null 2>&1; then
+    if [ "${DRY_RUN}" -eq 1 ]; then
+      dry "OpenTofu not currently installed: would create plugin-cache dir if it were"
+    else
+      warn "OpenTofu not found; skipping plugin-cache dir creation"
+    fi
+    return 0
+  fi
+
+  tofu_plugin_cache_dir="${HOME}/.cache/opentofu/plugin-cache"
+  if [ "${DRY_RUN}" -eq 1 ]; then
+    dry "Would create ${tofu_plugin_cache_dir}"
+    return 0
+  fi
+
+  info "Ensuring ${tofu_plugin_cache_dir} exists, as OpenTofu will not create it automatically"
+  mkdir -p "${tofu_plugin_cache_dir}"
+}
+
 setup_neovim() {
   if ! command -v nvim >/dev/null 2>&1; then
     if [ "${DRY_RUN}" -eq 1 ]; then
@@ -611,6 +632,7 @@ main() {
   if should_run fonts;    then install_fonts;       fi
   if should_run neovim;   then setup_neovim;        fi
   if should_run zsh;      then setup_zsh;           fi
+  if should_run opentofu; then setup_opentofu;      fi
 
   if [ -z "${ONLY_STAGES}" ]; then
     _post_install="${DOTFILES_DIR}/post_install.${PLATFORM}.sh"
