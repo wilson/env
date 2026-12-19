@@ -19,7 +19,7 @@ lint-zsh:
 	@echo "zsh syntax check OK"
 
 lint-json:
-	jq empty nvim/.luarc.json nvim/custom/fonts.json nvim/lazy-lock.json
+	jq empty nvim/.luarc.json nvim/custom/fonts.json nvim/nvim-pack-lock.json
 	@echo "JSON validation OK"
 
 lint-toml:

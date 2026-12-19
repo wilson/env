@@ -8,5 +8,5 @@ luac.out
 # Logs
 *.log
 
-# Don't ignore lazy-lock.json as it should be tracked
-# lazy-lock.json
+# Don't ignore nvim-pack-lock.json as it should be tracked
+# nvim-pack-lock.json

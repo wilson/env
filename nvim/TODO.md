@@ -4,6 +4,13 @@ Nothing currently!
 
 # Complete
 
+## `vim.pack` Migration
+
+Replaced `folke/lazy.nvim` with Neovim 0.13's built-in `vim.pack`:
+- Managed plugins declaratively via `vim.pack.add()` in `custom/packages.lua`, storing installs under `${XDG_DATA_HOME}/nvim/site/pack/core/opt` and tracking revisions in `nvim/nvim-pack-lock.json`.
+- Replaced Lazy's `ft` / `lazy = true` hooks with native `FileType` (`render-markdown.nvim`) and `ColorSchemePre` (`nightfox.nvim`, `github-nvim-theme`) autocmds.
+- Updated `install.sh` to install, prune inactive plugins, and update active plugins via `vim.pack`.
+
 ## Tree-sitter Migration
 
 Switched from the archived `nvim-treesitter/nvim-treesitter` (`master` branch) to:

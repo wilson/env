@@ -1,7 +1,104 @@
 ------------------------------------------
--- Package configuration using Lazy.nvim
+-- Package configuration using vim.pack
 ------------------------------------------
 local M = {}
+
+local function gh(repo)
+  return "https://github.com/" .. repo
+end
+
+local EAGER_PLUGINS = {
+  -- Color scheme
+  gh("bluz71/vim-moonfly-colors"),
+
+  -- JSON/YAML Schema Store (consumed by jsonls and yamlls)
+  gh("b0o/schemastore.nvim"),
+
+  -- LSP server definitions (for native vim.lsp.config/enable)
+  gh("neovim/nvim-lspconfig"),
+
+  -- Autocompletion and sources
+  gh("hrsh7th/cmp-nvim-lsp"),
+  gh("hrsh7th/cmp-buffer"),
+  gh("hrsh7th/cmp-path"),
+  gh("hrsh7th/nvim-cmp"),
+
+  -- Tree-sitter parser & query manager (highlighting handled natively in autocmds.lua)
+  gh("romus204/tree-sitter-manager.nvim"),
+
+  -- Semantic a/i text objects backed by nvim-treesitter-textobjects .scm queries
+  -- (main branch ships queries/ and lua/ only, with no plugin/ startup scripts)
+  { src = gh("nvim-treesitter/nvim-treesitter-textobjects"), version = "main" },
+  gh("nvim-mini/mini.ai"),
+
+  -- Asynchronous code linter
+  gh("mfussenegger/nvim-lint"),
+}
+
+local LAZY_PLUGINS = {
+  -- Optional alternate color schemes (loaded on demand via ColorSchemePre)
+  gh("EdenEast/nightfox.nvim"),
+  gh("projekt0n/github-nvim-theme"),
+
+  -- Markdown rendering (loaded on demand via FileType markdown)
+  gh("MeanderingProgrammer/render-markdown.nvim"),
+}
+
+local NO_ITALIC_STYLES = {
+  comments = "NONE",
+  keywords = "NONE",
+  functions = "NONE",
+  strings = "NONE",
+  variables = "NONE",
+}
+
+local RENDER_MARKDOWN_OPTS = {
+  -- Render in Normal, Command, and Terminal modes; keeps Insert/Visual "raw."
+  render_modes = { "n", "c", "t" },
+  completions = {
+    lsp = { enabled = true },
+  },
+  -- Avoids requiring mini.icons or nvim-web-devicons.
+  code = {
+    sign = false,
+    style = "normal",
+    width = "block",
+    left_pad = 2,
+    right_pad = 2,
+  },
+  heading = {
+    sign = false,
+    -- ASCII-safe / minimal markers, to avoid requiring "Nerd Font" icons.
+    icons = { "# ", "## ", "### ", "#### ", "##### ", "###### " },
+  },
+  bullet = {
+    icons = { "-", "*", "+", "-" },
+  },
+  checkbox = {
+    unchecked = { icon = "[ ] " },
+    checked = { icon = "[x] " },
+  },
+  anti_conceal = {
+    enabled = true,
+    -- Keeps code block backgrounds and table borders stable when the cursor is on the relevant line.
+    -- Hopefully minimizes jitter when in Neovide.
+    ignore = {
+      code_background = true,
+      head_background = true,
+      sign = true,
+      table_border = true,
+    },
+  },
+  latex = { enabled = false },
+}
+
+-- Ensure vim.pack's site directory under stdpath("data") (respecting $XDG_DATA_HOME) is on 'packpath'
+local function ensure_pack_site_on_packpath()
+  local site_dir = vim.fs.joinpath(vim.fn.stdpath("data"), "site")
+  if not vim.tbl_contains(vim.opt.packpath:get(), site_dir) then
+    vim.opt.packpath:prepend(site_dir)
+  end
+end
 
 -- Configure native vim.lsp.config(), vim.lsp.enable(), and LspAttach keymaps
 local function setup_lsp(languages_config)
@@ -44,269 +141,196 @@ local function setup_lsp(languages_config)
   vim.lsp.enable(languages_config.language_servers or {})
 end
 
--- Configure Lazy.nvim and set up plugins
-function M.build_specs(languages_config)
-  -- Define plugin specs
-  local plugins = {
-    -- Color schemes
-    {
-      "bluz71/vim-moonfly-colors",
-      lazy = false,
-      priority = 1000, -- Load before other plugins
-      config = function()
-        -- Disable all italics
-        vim.g.moonflyItalics = false
+-- Configure nvim-cmp autocompletion
+local function setup_cmp()
+  local cmp = _G.require_and_setup("cmp", false)
+  if not cmp then
+    return
+  end
+
+  cmp.setup({
+    snippet = {
+      expand = function(args)
+        vim.snippet.expand(args.body)
       end,
     },
-    {
-      "EdenEast/nightfox.nvim",
-      lazy = true,
-      config = function()
-        require("nightfox").setup({
-          options = {
-            styles = {
-              comments = "NONE",
-              keywords = "NONE",
-              functions = "NONE",
-              strings = "NONE",
-              variables = "NONE",
-            }
-          }
-        })
-      end
-    },
-    {
-      "projekt0n/github-nvim-theme",
-      lazy = true,
-      config = function()
-        require("github-theme").setup({
-          options = {
-            styles = {
-              comments = "NONE",
-              keywords = "NONE",
-              functions = "NONE",
-              strings = "NONE",
-              variables = "NONE",
-            }
-          }
-        })
-      end
-    },
-
-
-    -- JSON/YAML Schema Store
-    {
-      "b0o/schemastore.nvim",
-      priority = 950, -- Load early to ensure it's available for LSP setup
-    },
-
-    -- LSP server definitions and native vim.lsp.config/enable setup
-    {
-      "neovim/nvim-lspconfig",
-      priority = 900,
-      dependencies = {
-        "hrsh7th/cmp-nvim-lsp",
-      },
-      config = function()
-        setup_lsp(languages_config)
-      end,
-    },
-
-    -- Autocompletion
-    {
-      "hrsh7th/nvim-cmp",
-      dependencies = {
-        "hrsh7th/cmp-nvim-lsp",
-        "hrsh7th/cmp-buffer",
-        "hrsh7th/cmp-path",
-      },
-      config = function()
-        local cmp = require("cmp")
-
-        cmp.setup({
-          snippet = {
-            expand = function(args)
-              vim.snippet.expand(args.body)
-            end,
-          },
-          mapping = cmp.mapping.preset.insert({
-            ["<C-d>"] = cmp.mapping.scroll_docs(-4),
-            ["<C-f>"] = cmp.mapping.scroll_docs(4),
-            ["<C-Space>"] = cmp.mapping.complete(),
-            ["<C-e>"] = cmp.mapping.abort(),
-            ["<CR>"] = cmp.mapping.confirm({ select = true }),
-            ["<Tab>"] = cmp.mapping(function(fallback)
-              if cmp.visible() then
-                cmp.select_next_item()
-              elseif vim.snippet.active({ direction = 1 }) then
-                vim.snippet.jump(1)
-              else
-                fallback()
-              end
-            end, { "i", "s" }),
-            ["<S-Tab>"] = cmp.mapping(function(fallback)
-              if cmp.visible() then
-                cmp.select_prev_item()
-              elseif vim.snippet.active({ direction = -1 }) then
-                vim.snippet.jump(-1)
-              else
-                fallback()
-              end
-            end, { "i", "s" }),
-          }),
-          sources = cmp.config.sources({
-            { name = "nvim_lsp" },
-            { name = "buffer" },
-            { name = "path" },
-          }),
-        })
-      end,
-    },
-
-    -- Tree-sitter parser & query manager (highlighting handled natively in autocmds.lua)
-    {
-      "romus204/tree-sitter-manager.nvim",
-      config = function()
-        -- Neovim 0.13+ bundles these parsers and queries natively
-        local bundled_parsers = {
-          "c", "diff", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc",
-        }
-        -- Only attempt parser builds when tree-sitter CLI is installed on $PATH
-        local has_ts_cli = vim.fn.executable("tree-sitter") == 1
-        require("tree-sitter-manager").setup({
-          assume_installed = bundled_parsers,
-          noauto_install = bundled_parsers,
-          ensure_installed = has_ts_cli and (languages_config.treesitter_parsers or {}) or {},
-          auto_install = has_ts_cli,
-          -- Managed natively via vim.treesitter.start()/stop() for GUIMode/TerminalMode
-          highlight = false,
-          nerdfont = false,
-        })
-      end,
-    },
-
-    -- Semantic a/i text objects backed by nvim-treesitter-textobjects .scm queries
-    {
-      "nvim-mini/mini.ai",
-      dependencies = {
-        {
-          "nvim-treesitter/nvim-treesitter-textobjects",
-          branch = "main",
-          init = function()
-            -- Skip sourcing plugin/ scripts; mini.ai only consumes queries/*/textobjects.scm
-            require("lazy.core.loader").disable_rtp_plugin("nvim-treesitter-textobjects")
-          end,
-          config = function() end,
-        },
-      },
-      config = function()
-        local ai = require("mini.ai")
-        ai.setup({
-          custom_textobjects = {
-            f = ai.gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" }),
-            c = ai.gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" }),
-          },
-        })
-      end,
-    },
-
-    -- Code linter
-    {
-      "mfussenegger/nvim-lint",
-      config = function()
-        local nvim_lint = require("lint")
-
-        -- Set up linters based on config
-        nvim_lint.linters_by_ft = languages_config.linters_by_ft or {}
-
-        -- Use autocmd to trigger linting on changes
-        ---@diagnostic disable-next-line: param-type-mismatch
-        vim.api.nvim_create_autocmd({ "BufWritePost", "BufEnter" }, {
-          callback = function()
-            require("lint").try_lint()
-          end,
-        })
-      end,
-    },
-    -- Markdown rendering
-    {
-      "MeanderingProgrammer/render-markdown.nvim",
-      ft = { "markdown" },
-      opts = {
-        -- Render in Normal, Command, and Terminal modes; keeps Insert/Visual "raw."
-        render_modes = { "n", "c", "t" },
-        completions = {
-          lsp = { enabled = true },
-        },
-        -- Avoids requiring mini.icons or nvim-web-devicons.
-        code = {
-          sign = false,
-          style = "normal",
-          width = "block",
-          left_pad = 2,
-          right_pad = 2,
-        },
-        heading = {
-          sign = false,
-          -- ASCII-safe / minimal markers, to avoid requiring "Nerd Font" icons.
-          icons = { "# ", "## ", "### ", "#### ", "##### ", "###### " },
-        },
-        bullet = {
-          icons = { "-", "*", "+", "-" },
-        },
-        checkbox = {
-          unchecked = { icon = "[ ] " },
-          checked = { icon = "[x] " },
-        },
-        anti_conceal = {
-          enabled = true,
-          -- Keeps code block backgrounds and table borders stable when the cursor is on the relevant line.
-          -- Hopefully minimizes jitter when in Neovide.
-          ignore = {
-            code_background = true,
-            head_background = true,
-            sign = true,
-            table_border = true,
-          },
-        },
-        latex = { enabled = false },
-      },
-    },
-  }
-  return plugins
+    mapping = cmp.mapping.preset.insert({
+      ["<C-d>"] = cmp.mapping.scroll_docs(-4),
+      ["<C-f>"] = cmp.mapping.scroll_docs(4),
+      ["<C-Space>"] = cmp.mapping.complete(),
+      ["<C-e>"] = cmp.mapping.abort(),
+      ["<CR>"] = cmp.mapping.confirm({ select = true }),
+      ["<Tab>"] = cmp.mapping(function(fallback)
+        if cmp.visible() then
+          cmp.select_next_item()
+        elseif vim.snippet.active({ direction = 1 }) then
+          vim.snippet.jump(1)
+        else
+          fallback()
+        end
+      end, { "i", "s" }),
+      ["<S-Tab>"] = cmp.mapping(function(fallback)
+        if cmp.visible() then
+          cmp.select_prev_item()
+        elseif vim.snippet.active({ direction = -1 }) then
+          vim.snippet.jump(-1)
+        else
+          fallback()
+        end
+      end, { "i", "s" }),
+    }),
+    sources = cmp.config.sources({
+      { name = "nvim_lsp" },
+      { name = "buffer" },
+      { name = "path" },
+    }),
+  })
 end
 
--- Initialize Lazy.nvim and configure plugins
-function M.setup()
-  local languages_config = _G.require_and_setup("custom.languages", false) or {}
-
-  -- Configure lazy.nvim plugin manager if it exists
-  local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-
-  -- Ensure lazy.nvim is installed
-  if not vim.uv.fs_stat(lazypath) then
-    vim.fn.system({
-      "git",
-      "clone",
-      "--filter=blob:none",
-      "https://github.com/folke/lazy.nvim.git",
-      "--branch=stable",
-      lazypath,
-    })
+-- Configure tree-sitter-manager.nvim
+local function setup_treesitter_manager(languages_config)
+  local tsm = _G.require_and_setup("tree-sitter-manager", false)
+  if not tsm then
+    return
   end
-  vim.opt.rtp:prepend(lazypath)
 
-  -- Initialize plugins with lazy.nvim
-  local lazy = _G.require_and_setup("lazy", false)
-  if not lazy then return end
+  -- Neovim 0.13+ bundles these parsers and queries natively
+  local bundled_parsers = {
+    "c", "diff", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc",
+  }
+  -- Only attempt parser builds when tree-sitter CLI is installed on $PATH
+  local has_ts_cli = vim.fn.executable("tree-sitter") == 1
+  tsm.setup({
+    assume_installed = bundled_parsers,
+    noauto_install = bundled_parsers,
+    ensure_installed = has_ts_cli and (languages_config.treesitter_parsers or {}) or {},
+    auto_install = has_ts_cli,
+    -- Managed natively via vim.treesitter.start()/stop() for GUIMode/TerminalMode
+    highlight = false,
+    nerdfont = false,
+  })
+end
 
-  -- Configure plugins with lazy.nvim
-  lazy.setup(M.build_specs(languages_config))
+-- Configure mini.ai semantic text objects
+local function setup_mini_ai()
+  local ai = _G.require_and_setup("mini.ai", false)
+  if not ai then
+    return
+  end
 
-  -- Add a command to run the linter
+  ai.setup({
+    custom_textobjects = {
+      f = ai.gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" }),
+      c = ai.gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" }),
+    },
+  })
+end
+
+-- Configure nvim-lint and :Lint command
+local function setup_lint(languages_config)
+  local nvim_lint = _G.require_and_setup("lint", false)
+  if not nvim_lint then
+    return
+  end
+
+  nvim_lint.linters_by_ft = languages_config.linters_by_ft or {}
+
+  ---@diagnostic disable-next-line: param-type-mismatch
+  vim.api.nvim_create_autocmd({ "BufWritePost", "BufEnter" }, {
+    group = vim.api.nvim_create_augroup("custom_nvim_lint", { clear = true }),
+    callback = function()
+      require("lint").try_lint()
+    end,
+    desc = "Run configured nvim-lint linters on buffer enter/save",
+  })
+
   vim.api.nvim_create_user_command("Lint", function()
     require("lint").try_lint()
   end, {})
+end
+
+-- Lazy-load optional color schemes before Neovim sources their colors/ scripts
+local function setup_lazy_colorschemes(group)
+  vim.api.nvim_create_autocmd("ColorSchemePre", {
+    group = group,
+    pattern = "*fox",
+    once = true,
+    callback = function()
+      if not pcall(vim.cmd.packadd, "nightfox.nvim") then
+        return
+      end
+      local nightfox = _G.require_and_setup("nightfox", false)
+      if nightfox then
+        nightfox.setup({ options = { styles = vim.deepcopy(NO_ITALIC_STYLES) } })
+      end
+    end,
+    desc = "Lazy-load nightfox.nvim before applying a *fox colorscheme",
+  })
+
+  vim.api.nvim_create_autocmd("ColorSchemePre", {
+    group = group,
+    pattern = "github_*",
+    once = true,
+    callback = function()
+      if not pcall(vim.cmd.packadd, "github-nvim-theme") then
+        return
+      end
+      local github_theme = _G.require_and_setup("github-theme", false)
+      if github_theme then
+        github_theme.setup({ options = { styles = vim.deepcopy(NO_ITALIC_STYLES) } })
+      end
+    end,
+    desc = "Lazy-load github-nvim-theme before applying a github_* colorscheme",
+  })
+end
+
+-- Lazy-load render-markdown.nvim on first markdown buffer
+local function setup_lazy_render_markdown(group)
+  vim.api.nvim_create_autocmd("FileType", {
+    group = group,
+    pattern = "markdown",
+    once = true,
+    callback = function(args)
+      -- Add to runtimepath first so setup() runs before plugin/render-markdown.lua initializes
+      if not pcall(vim.cmd.packadd, { "render-markdown.nvim", bang = true }) then
+        return
+      end
+      local render_md = _G.require_and_setup("render-markdown", false)
+      if not render_md then
+        return
+      end
+      render_md.setup(RENDER_MARKDOWN_OPTS)
+      vim.api.nvim_buf_call(args.buf, function()
+        vim.cmd.packadd("render-markdown.nvim")
+      end)
+    end,
+    desc = "Lazy-load render-markdown.nvim on first markdown buffer",
+  })
+end
+
+-- Initialize vim.pack and configure plugins
+function M.setup()
+  local languages_config = _G.require_and_setup("custom.languages", false) or {}
+  local utils = _G.require_and_setup("custom.utils", false)
+
+  -- Disable moonfly italics before UIEnter applies :colorscheme moonfly
+  vim.g.moonflyItalics = false
+
+  ensure_pack_site_on_packpath()
+
+  local confirm = not (utils and utils.is_headless())
+  vim.pack.add(EAGER_PLUGINS, { confirm = confirm })
+  vim.pack.add(LAZY_PLUGINS, { confirm = confirm, load = function() end })
+
+  setup_lsp(languages_config)
+  setup_cmp()
+  setup_treesitter_manager(languages_config)
+  setup_mini_ai()
+  setup_lint(languages_config)
+
+  local lazy_group = vim.api.nvim_create_augroup("custom_lazy_plugins", { clear = true })
+  setup_lazy_colorschemes(lazy_group)
+  setup_lazy_render_markdown(lazy_group)
 end
 
 return M

@@ -39,8 +39,3 @@ files["**/diagnostics.lua"] = {
   -- This file has a single large function that creates a nicely formatted diagnostic buffer
   -- Refactoring it completely would be a larger task than we want to undertake now
 }
-
--- Skip external files
-exclude_files = {
-  "lazy/*",
-}

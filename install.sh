@@ -1,13 +1,18 @@
 #!/bin/sh
 # Idempotent cross-platform dotfiles bootstrapper.
 # Links configuration directories, installs core packages & mise tools,
-# bootstraps Neovim (Lazy, Tree-sitter), installs IBM Plex Mono,
+# bootstraps Neovim (vim.pack, Tree-sitter), installs IBM Plex Mono,
 # and updates cached zsh completions.
 set -eu
 
 DOTFILES_DIR="${DOTFILES_DIR:-${HOME}/.dotfiles}"
 CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}"
+CONFIG_DIR="${CONFIG_DIR%/}"
 DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
+DATA_DIR="${DATA_DIR%/}"
+XDG_CONFIG_HOME="${CONFIG_DIR}"
+XDG_DATA_HOME="${DATA_DIR}"
+export XDG_CONFIG_HOME XDG_DATA_HOME
 
 IBM_PLEX_REPO="https://github.com/IBM/plex"
 
@@ -479,7 +484,7 @@ install_mise_tools() {
 setup_neovim() {
   if ! command -v nvim >/dev/null 2>&1; then
     if [ "${DRY_RUN}" -eq 1 ]; then
-      dry "nvim not currently installed; would sync Lazy plugins and Tree-sitter parsers"
+      dry "nvim not currently installed; would sync Neovim plugins (vim.pack) and Tree-sitter parsers"
     else
       warn "Neovim not found; skipping Neovim plugin and Tree-sitter setup."
     fi
@@ -488,7 +493,7 @@ setup_neovim() {
 
   if [ "${DRY_RUN}" -eq 1 ]; then
     info "Checking Neovim setup"
-    dry "Would sync Neovim plugins via Lazy"
+    dry "Would install, update, and prune Neovim plugins via vim.pack"
     if command -v rustup >/dev/null 2>&1; then
       case "$(rustup component list --installed 2>/dev/null || true)" in
         *clippy*) ;;
@@ -499,8 +504,22 @@ setup_neovim() {
     return 0
   fi
 
-  info "Syncing Neovim plugins via Lazy"
-  nvim --headless "+Lazy! sync" +qa
+  info "Installing, updating, and pruning Neovim plugins via vim.pack"
+  nvim --headless -c 'lua
+    local inactive = {}
+    for _, plug in ipairs(vim.pack.get(nil, { info = false })) do
+      if not plug.active then
+        inactive[#inactive + 1] = plug.spec.name
+      end
+    end
+    if #inactive > 0 then
+      io.write("Removing inactive Neovim plugins: " .. table.concat(inactive, ", ") .. "\n")
+      io.flush()
+      vim.pack.del(inactive)
+    end
+    vim.pack.update(nil, { force = true })
+  ' -c 'qa!'
+  printf '\n'
 
   if command -v rustup >/dev/null 2>&1; then
     case "$(rustup component list --installed 2>/dev/null || true)" in

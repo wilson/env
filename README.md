@@ -15,7 +15,7 @@ Cross-platform "dotfiles", currently supports:
 - Links all top-level subdirectories to `${XDG_CONFIG_HOME:-~/.config}` (except `home`, whose contents link into `${HOME}` with a leading dot; `zsh/.zshenv` is also linked to `~/.zshenv`)
 - Installs minimal platform bootstrap packages (e.g. Homebrew formulae/casks on macOS, `pkg` on FreeBSD) and IBM Plex Mono
 - Installs, upgrades, and prunes declarative CLI/dev tools, LSP servers, and linters via `mise/conf.d/*.toml` ([00-tools.toml](mise/conf.d/00-tools.toml), [10-neovim.toml](mise/conf.d/10-neovim.toml); per-machine `mise use --global` writes to gitignored `mise/config.toml`)
-- Syncs Neovim plugins (Lazy) and Tree-sitter parsers
+- Syncs Neovim plugins (`vim.pack`) and Tree-sitter parsers
 - Refreshes cached zsh completions and precompiled zsh scripts
 - Runs an optional `post_install.<Platform>.sh` hook if present and executable
 
