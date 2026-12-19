@@ -1,0 +1,114 @@
+#autoload
+# Search locally cached GitHub stars using case-insensitive literal substrings.
+# Delegates cache resolution, validation, and TTL refresh to `starsync`.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+local usage
+usage=$'Usage: starsearch [-u|--urls | -j|--json] [-n|--no-sync | -r|--refresh] [-U|--user <name>] [--] [term ...]\nMultiple terms are combined with logical AND; no terms lists all cached stars.\nEnv: GITHUB_USER, STAR_CACHE_MAX_AGE_DAYS (default: 14; 0=never), XDG_CACHE_HOME'
+
+local mode="pretty" sync_mode="stale" parse_opts=1
+local user=""
+local -a terms=()
+
+while (( $# > 0 )); do
+  if (( parse_opts )); then
+    case "$1" in
+      -u|--urls)
+        if [[ "${mode}" == "json" ]]; then print -ru2 -- "Error: --urls and --json cannot be combined."; return 2; fi
+        mode="urls"; shift; continue
+        ;;
+      -j|--json)
+        if [[ "${mode}" == "urls" ]]; then print -ru2 -- "Error: --urls and --json cannot be combined."; return 2; fi
+        mode="json"; shift; continue
+        ;;
+      -n|--no-sync)
+        if [[ "${sync_mode}" == "refresh" ]]; then print -ru2 -- "Error: --no-sync and --refresh cannot be combined."; return 2; fi
+        sync_mode="no-sync"; shift; continue
+        ;;
+      -r|--refresh)
+        if [[ "${sync_mode}" == "no-sync" ]]; then print -ru2 -- "Error: --no-sync and --refresh cannot be combined."; return 2; fi
+        sync_mode="refresh"; shift; continue
+        ;;
+      -U|--user)
+        if (( $# < 2 )); then print -ru2 -- "Error: $1 requires a GitHub username."; return 2; fi
+        user="$2"; shift 2; continue
+        ;;
+      --user=*)
+        user="${1#--user=}"
+        if [[ -z "${user}" ]]; then print -ru2 -- "Error: --user requires a non-empty GitHub username."; return 2; fi
+        shift; continue
+        ;;
+      -h|--help) print -r -- "${usage}"; return 0 ;;
+      --)        parse_opts=0; shift; continue ;;
+      -*)        print -rlu2 -- "Error: unknown option '$1'." "${usage}"; return 2 ;;
+    esac
+  fi
+  terms+=("$1")
+  shift
+done
+
+local -a sync_args=(--print-path)
+case "${sync_mode}" in
+  stale)   sync_args+=(--if-stale) ;;
+  no-sync) sync_args+=(--no-sync) ;;
+esac
+if [[ -n "${user}" ]]; then sync_args+=(-- "${user}"); fi
+
+(( ${+functions[starsync]} )) || autoload -Uz starsync
+local cache_file=""
+cache_file="$(starsync "${sync_args[@]}")"
+
+local jq_match='
+  def matches($terms):
+    ([(.full_name // ""), (.description // ""), (.language // ""), (.homepage // ""), ((.topics // []) | join(" "))]
+     | join("\n") | ascii_downcase) as $h
+    | all($terms[]; . as $t | $h | contains($t));
+  ($ARGS.positional | map(ascii_downcase)) as $terms
+'
+
+local jq_pretty='
+  | [.[] | select(matches($terms))]
+  | if length == 0 then empty
+    else map(
+      [
+        "\($bold)\(.full_name)\($reset)"
+        + (if .language then " \($cyan)[\(.language)]\($reset)" else "" end)
+        + (if .archived then " \($yellow)[archived]\($reset)" else "" end)
+        + "  \($dim)\(.html_url)\($reset)",
+        (if .description then "  \(.description)" else empty end),
+        (if ((.topics // []) | length) > 0 then "  \($dim)topics: \(.topics | join(", "))\($reset)" else empty end)
+      ] | join("\n")
+    ) | join("\n\n")
+    end
+'
+
+local -i jq_rc=0
+case "${mode}" in
+  urls)
+    command jq -er "${jq_match} | .[] | select(matches(\$terms)) | .html_url" \
+      --args -- "${terms[@]}" < "${cache_file}" || jq_rc=$?
+    ;;
+  json)
+    command jq -ec "${jq_match} | .[] | select(matches(\$terms))" \
+      --args -- "${terms[@]}" < "${cache_file}" || jq_rc=$?
+    ;;
+  pretty)
+    local c_bold="" c_cyan="" c_yellow="" c_dim="" c_reset=""
+    if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+      c_bold=$'\e[1m' c_cyan=$'\e[36m' c_yellow=$'\e[33m' c_dim=$'\e[2m' c_reset=$'\e[0m'
+    fi
+    command jq -er \
+      --arg bold "${c_bold}" --arg cyan "${c_cyan}" --arg yellow "${c_yellow}" \
+      --arg dim "${c_dim}" --arg reset "${c_reset}" \
+      "${jq_match}${jq_pretty}" \
+      --args -- "${terms[@]}" < "${cache_file}" || jq_rc=$?
+    ;;
+esac
+
+# jq -e exits 4 when a filter produces no output (0 matches).
+if (( jq_rc == 4 )); then
+  if [[ -t 1 && -t 2 ]]; then print -ru2 -- "No matching stars found."; fi
+  return 1
+fi
+return "${jq_rc}"

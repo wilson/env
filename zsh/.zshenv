@@ -28,8 +28,13 @@ _zshenv_xdg() {
   # the mandatory properties on systems that do not set it themselves.)
 
   # The only zsh file in $HOME is a symlink to this .zshenv
-  # The symlink only needs to be followed on initial shell launch, subshells will inherit this
-  typeset -gx ZDOTDIR="${XDG_CONFIG_HOME}/zsh"
+  # The symlink only needs to be followed on initial shell launch, subshells will inherit this.
+  # Honor an inherited ZDOTDIR override unless it is unset or points directly at $HOME.
+  local zdotdir="${${ZDOTDIR:-}%/}"
+  if [[ -z "${zdotdir}" || "${zdotdir}" == "${HOME%/}" ]]; then
+    zdotdir="${XDG_CONFIG_HOME}/zsh"
+  fi
+  typeset -gx ZDOTDIR="${zdotdir}"
 }
 
 _zshenv_core() {
@@ -74,6 +79,10 @@ _zshenv_macos() {
     typeset -gx HOMEBREW_PREFIX="/opt/homebrew"
     if [[ -d "${HOMEBREW_PREFIX}" ]]; then
       path=("${HOMEBREW_PREFIX}/bin" "${HOMEBREW_PREFIX}/sbin" $path)
+      # Prefer keg-only Homebrew curl (modern OpenSSL with TLS 1.3 + PQ key exchange) over Apple's LibreSSL /usr/bin/curl
+      if [[ -d "${HOMEBREW_PREFIX}/opt/curl/bin" ]]; then
+        path=("${HOMEBREW_PREFIX}/opt/curl/bin" $path)
+      fi
       typeset -gxi HOMEBREW_AUTO_UPDATE_SECS=43200 HOMEBREW_API_AUTO_UPDATE_SECS=300 HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS=7
       typeset -gx HOMEBREW_NO_EMOJI="true" HOMEBREW_NO_ENV_HINTS="true"
     fi

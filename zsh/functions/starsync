@@ -1,0 +1,249 @@
+#autoload
+# Fetch and manage the local cache of a GitHub user's public stars.
+# Uses the unauthenticated GitHub REST API (no credentials required; 60 req/hr).
+# Cache file: ${XDG_CACHE_HOME:-${HOME}/.cache}/github-stars/<user>.json
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+local usage
+usage=$'Usage: starsync [-q|--quiet] [--if-stale|--no-sync] [--print-path] [username]\nUsername: [username] > GITHUB_USER > git config github.user\nEnv: GITHUB_USER, STAR_CACHE_MAX_AGE_DAYS (default: 14; 0=never), XDG_CACHE_HOME'
+
+local quiet=0 if_stale=0 no_sync=0 print_path=0 parse_opts=1
+local user=""
+while (( $# > 0 )); do
+  if (( parse_opts )); then
+    case "$1" in
+      -q|--quiet)   quiet=1; shift; continue ;;
+      --if-stale)   if_stale=1; shift; continue ;;
+      --no-sync)    no_sync=1; shift; continue ;;
+      --print-path) print_path=1; shift; continue ;;
+      -h|--help)    print -r -- "${usage}"; return 0 ;;
+      --)           parse_opts=0; shift; continue ;;
+      -*)           print -rlu2 -- "Error: unknown option '$1'." "${usage}"; return 2 ;;
+    esac
+  fi
+  if [[ -n "${user}" ]]; then
+    print -rlu2 -- "Error: unexpected extra argument '$1'." "${usage}"
+    return 2
+  fi
+  user="$1"
+  shift
+done
+
+if (( if_stale && no_sync )); then
+  print -ru2 -- "Error: --if-stale and --no-sync cannot be combined."
+  return 2
+fi
+if ! (( ${+commands[jq]} )); then
+  print -ru2 -- "Error: 'jq' command not found."
+  return 1
+fi
+
+if [[ -z "${user}" ]]; then user="${GITHUB_USER:-}"; fi
+if [[ -z "${user}" ]] && (( ${+commands[git]} )); then
+  user="$(command git config --get github.user 2>/dev/null || true)"
+fi
+if [[ -z "${user}" ]]; then
+  print -rlu2 -- "Error: GitHub username not configured." \
+    "Set 'git config --global github.user <name>', export GITHUB_USER, or pass [username]."
+  return 1
+fi
+
+local MATCH="" MBEGIN=0 MEND=0
+local -a match=() mbegin=() mend=()
+if [[ ! "${user}" =~ '^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$' ]]; then
+  print -ru2 -- "Error: invalid GitHub username '${user}'."
+  return 1
+fi
+user="${(L)user}"
+
+zmodload zsh/datetime
+zmodload -F zsh/stat b:zstat
+
+local cache_dir="${${XDG_CACHE_HOME:-${HOME}/.cache}%/}/github-stars"
+local cache_file="${cache_dir}/${user}.json"
+
+local cache_valid=0
+local -i cache_mtime=0
+if (( if_stale || no_sync )) && [[ -f "${cache_file}" ]] \
+   && command jq -e 'type == "array"' "${cache_file}" >/dev/null 2>&1; then
+  local -a mtime_arr=()
+  zstat -A mtime_arr +mtime -- "${cache_file}"
+  cache_mtime="${mtime_arr[1]}"
+  cache_valid=1
+fi
+
+if (( no_sync )); then
+  if (( ! cache_valid )); then
+    print -ru2 -- "Error: valid star cache not found at ${cache_file} (run 'starsync ${user}')."
+    return 1
+  fi
+  if (( print_path )); then print -r -- "${cache_file}"; fi
+  return 0
+fi
+
+if (( if_stale )); then
+  local max_age_days="${STAR_CACHE_MAX_AGE_DAYS:-14}"
+  if [[ "${max_age_days}" != <-> ]]; then
+    print -ru2 -- "Error: STAR_CACHE_MAX_AGE_DAYS must be a non-negative integer (got '${max_age_days}')."
+    return 1
+  fi
+  local -i age_secs=$(( EPOCHSECONDS - cache_mtime ))
+  local -i max_age_secs=$(( max_age_days * 86400 ))
+  if (( ! cache_valid )); then
+    print -ru2 -- "Star cache for ${user} missing or invalid; syncing..."
+  elif (( max_age_secs > 0 && age_secs > max_age_secs )); then
+    print -ru2 -- "Star cache for ${user} is $(( age_secs / 86400 ))d old (max ${max_age_days}d); refreshing..."
+  else
+    if (( print_path )); then print -r -- "${cache_file}"; fi
+    return 0
+  fi
+fi
+
+if ! (( ${+commands[curl]} )); then
+  print -ru2 -- "Error: 'curl' command not found."
+  return 1
+fi
+
+local tmp_dir=""
+_starsync_fetch() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
+
+  command mkdir -p "${cache_dir}"
+  tmp_dir="$(command mktemp -d "${cache_dir}/.starsync.XXXXXX")"
+
+  local hdr="${tmp_dir}/headers" body="${tmp_dir}/body.json"
+  local jsonl="${tmp_dir}/repos.jsonl" out="${tmp_dir}/stars.json"
+  : > "${jsonl}"
+
+  local api_url_re='^https://api\.github\.com/(users/[A-Za-z0-9-]+|user/[0-9]+)/starred\?[A-Za-z0-9_=&.%-]+$'
+  local next_url="https://api.github.com/users/${user}/starred?per_page=100&sort=created&direction=desc"
+  local -a seen_urls=() link_parts=()
+  local -i page=0 max_pages=400 curl_rc=0
+  local http_code="" line="" val="" link_val="" rl_rem="" rl_reset="" part="" cand="" msg="" reset_fmt=""
+
+  local jq_clean='def clean: explode | map(if . < 32 or (. >= 127 and . <= 159) then 32 else . end) | implode | split(" ") | map(select(length > 0)) | join(" ");'
+  local jq_sink="${jq_clean}"'
+    def opt_str: if type == "string" then clean | if length > 0 then . else null end else null end;
+    def https_url: type == "string" and startswith("https://") and length > 8 and (explode | all(. > 32 and (. < 127 or . > 159)));
+    if type != "array" then error("expected array") else . end | .[]
+    | if type != "object" or (.repo | type != "object") then error("expected star object") else . end
+    | . as $e | .repo as $r
+    | if ($r.full_name | type != "string") or (($r.full_name | clean | length) == 0)
+         or ($r.html_url | https_url | not) then error("invalid repo fields") else . end
+    | {
+        full_name: ($r.full_name | clean), html_url: $r.html_url,
+        description: ($r.description | opt_str),
+        topics: (if ($r.topics | type) == "array" then [$r.topics[] | strings | clean | select(length > 0)] else [] end),
+        language: ($r.language | opt_str), homepage: ($r.homepage | opt_str),
+        starred_at: ($e.starred_at | opt_str), pushed_at: ($r.pushed_at | opt_str),
+        stars: (if ($r.stargazers_count | type) == "number" then ($r.stargazers_count | floor) else 0 end),
+        archived: (if ($r.archived | type) == "boolean" then $r.archived else false end)
+      }
+  '
+
+  while [[ -n "${next_url}" ]]; do
+    (( page += 1 ))
+    if (( page > max_pages )); then
+      print -ru2 -- "Error: exceeded GitHub pagination limit (${max_pages} pages)."
+      return 1
+    fi
+    if (( ${seen_urls[(Ie)${next_url}]} )); then
+      print -ru2 -- "Error: detected pagination loop in GitHub Link header."
+      return 1
+    fi
+    seen_urls+=("${next_url}")
+
+    http_code="" curl_rc=0
+    http_code="$(command curl -sS --connect-timeout 10 --max-time 30 \
+      --proto '=https' --tlsv1.3 \
+      -H 'Accept: application/vnd.github.star+json' \
+      -H 'X-GitHub-Api-Version: 2026-03-10' -H 'User-Agent: starsync' \
+      -D "${hdr}" -o "${body}" -w '%{http_code}' "${next_url}")" || curl_rc=$?
+    if (( curl_rc != 0 )); then
+      print -ru2 -- "Error: failed to fetch page ${page} from GitHub API (curl exit ${curl_rc})."
+      return 1
+    fi
+
+    link_val="" rl_rem="" rl_reset=""
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+      line="${line%$'\r'}"
+      case "${(L)line}" in
+        link:*)                  link_val="${link_val:+${link_val},}${line#*:}" ;;
+        x-ratelimit-remaining:*) val="${${line#*:}//[[:space:]]/}"; if [[ "${val}" == <-> ]]; then rl_rem="${val}"; fi ;;
+        x-ratelimit-reset:*)     val="${${line#*:}//[[:space:]]/}"; if [[ "${val}" == <-> ]]; then rl_reset="${val}"; fi ;;
+      esac
+    done < "${hdr}"
+
+    if [[ "${http_code}" != "200" ]]; then
+      if [[ "${http_code}" == "404" ]]; then
+        print -ru2 -- "Error: GitHub user '${user}' not found (HTTP 404)."
+      elif [[ "${http_code}" == "429" ]] || { [[ "${http_code}" == "403" ]] && [[ "${rl_rem}" == "0" ]]; }; then
+        reset_fmt=""
+        if [[ -n "${rl_reset}" ]]; then strftime -s reset_fmt '%Y-%m-%d %H:%M:%S %Z' "${rl_reset}"; fi
+        print -ru2 -- "Error: GitHub unauthenticated API rate limit exceeded${reset_fmt:+ (resets at ${reset_fmt})}."
+      else
+        msg="$(command jq -r "${jq_clean} objects.message | strings | clean" "${body}" 2>/dev/null || true)"
+        print -ru2 -- "Error: GitHub API returned HTTP ${http_code}${msg:+: ${msg}}."
+      fi
+      return 1
+    fi
+
+    if ! command jq -c "${jq_sink}" "${body}" >> "${jsonl}"; then
+      print -ru2 -- "Error: unexpected GitHub API response format on page ${page}."
+      return 1
+    fi
+
+    next_url=""
+    if [[ -n "${link_val}" ]]; then
+      cand=""
+      link_parts=("${(@s:,:)link_val}")
+      for part in "${link_parts[@]}"; do
+        if [[ "${part}" =~ '^[[:space:]]*<([^>]+)>[[:space:]]*;(.*[[:space:];])?rel="next"([[:space:];]|$)' ]]; then
+          cand="${match[1]}"
+          break
+        fi
+      done
+      if [[ -n "${cand}" ]]; then
+        if [[ ! "${cand}" =~ "${api_url_re}" ]]; then
+          print -ru2 -- "Error: refused unexpected pagination URL from Link header."
+          return 1
+        fi
+        next_url="${cand}"
+      fi
+    fi
+  done
+
+  command jq -s \
+    'reduce .[] as $i ({s:{},o:[]}; if .s[$i.full_name] then . else .s[$i.full_name]=true | .o+=[$i] end) | .o' \
+    "${jsonl}" > "${out}"
+
+  local count=""
+  count="$(command jq -r 'length' "${out}")"
+  command chmod 600 "${out}"
+  command mv -f "${out}" "${cache_file}"
+
+  if (( ! quiet )); then
+    print -ru2 -- "Synced ${count} stars for ${user} (${cache_file})."
+    if [[ -n "${rl_rem}" ]] && (( rl_rem <= 10 )); then
+      print -ru2 -- "Note: ${rl_rem} unauthenticated GitHub API requests remaining this hour."
+    fi
+  fi
+}
+
+{
+  if (( if_stale && cache_valid )); then
+    if ! _starsync_fetch; then
+      local stale_fmt=""
+      strftime -s stale_fmt '%Y-%m-%d' "${cache_mtime}"
+      print -ru2 -- "Warning: refresh failed; using stale cache from ${stale_fmt}."
+    fi
+  else
+    _starsync_fetch
+  fi
+  if (( print_path )); then print -r -- "${cache_file}"; fi
+} always {
+  if (( ${+functions[_starsync_fetch]} )); then unfunction _starsync_fetch; fi
+  if [[ -n "${tmp_dir}" && -d "${tmp_dir}" ]]; then command rm -rf "${tmp_dir}"; fi
+}
