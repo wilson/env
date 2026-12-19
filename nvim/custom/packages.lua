@@ -42,9 +42,12 @@ local function setup_lsp(languages_config)
     vim.lsp.config(server_name, server_config)
   end
 
-  -- Set up mason-lspconfig v2 (automatic_enable defaults to true)
+  -- Set up mason-lspconfig v2, scoping automatic_enable to configured servers
+  -- so stale Mason installs aren't enabled after removal from language_servers
+  local language_servers = languages_config.language_servers or {}
   require("mason-lspconfig").setup({
-    ensure_installed = languages_config.language_servers or {},
+    ensure_installed = language_servers,
+    automatic_enable = language_servers,
   })
 end
 

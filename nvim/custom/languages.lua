@@ -15,7 +15,7 @@ M.language_servers = {
   "html",               -- HTML language server
   "cssls",              -- CSS language server
   "jsonls",             -- JSON language server
-  "taplo",              -- TOML language server
+  "tombi",              -- TOML language server
   "yamlls",             -- YAML language server
   "luau_lsp",           -- Luau language server
   "bashls",             -- Bash language server
@@ -179,14 +179,16 @@ M.server_settings = {
     end,
   },
   -- TOML configuration
-  taplo = {
+  tombi = {
     settings = {
-      taplo = {
-        diagnostics = {
-          enable = true,
-        },
-        formatter = {
-          enable = true,
+      tombi = {
+        lsp = {
+          diagnostic = {
+            enabled = true,
+          },
+          formatting = {
+            enabled = true,
+          },
         },
       },
     },

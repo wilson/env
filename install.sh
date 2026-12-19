@@ -506,7 +506,7 @@ setup_neovim() {
   if [ "${DRY_RUN}" -eq 1 ]; then
     info "Checking Neovim setup"
     dry "Would sync Neovim plugins via Lazy"
-    dry "Would ensure Mason language servers and linters are installed"
+    dry "Would update Mason registry and sync (install/update/prune) configured language servers and linters"
     if command -v rustup >/dev/null 2>&1; then
       case "$(rustup component list --installed 2>/dev/null || true)" in
         *clippy*) ;;
@@ -520,44 +520,111 @@ setup_neovim() {
   info "Syncing Neovim plugins via Lazy"
   nvim --headless "+Lazy! sync" +qa
 
-  info "Ensuring Mason language servers and linters are installed"
+  info "Updating Mason registry and syncing language servers and linters"
   nvim --headless -c 'lua
     local ok_langs, langs = pcall(require, "custom.languages")
     local ok_reg, reg = pcall(require, "mason-registry")
     local ok_mlsp, mlsp = pcall(require, "mason-lspconfig")
     local ok_cmd, mcmd = pcall(require, "mason.api.command")
-    if not (ok_langs and ok_reg and ok_mlsp and ok_cmd) then
+    local ok_async, async = pcall(require, "mason-core.async")
+    if not (ok_langs and ok_reg and ok_mlsp and ok_cmd and ok_async) then
       return
     end
+    mcmd.MasonUpdate()
     reg.refresh()
-    if #reg.get_all_package_names() == 0 then
-      mcmd.MasonUpdate()
-      reg.refresh()
-    end
     local map = mlsp.get_mappings().lspconfig_to_package
-    local want, seen, missing = {}, {}, {}
+    local want, seen, all_mapped = {}, {}, next(map) ~= nil
     for _, srv in ipairs(langs.language_servers or {}) do
-      local pkg = map[srv]
-      if pkg and not seen[pkg] then
-        seen[pkg] = true
-        want[#want + 1] = pkg
+      local pkg_name = map[srv]
+      if pkg_name then
+        if not seen[pkg_name] then
+          seen[pkg_name] = true
+          want[#want + 1] = pkg_name
+        end
+      else
+        all_mapped = false
+        io.stderr:write("Warning: no Mason package mapping for LSP server " .. srv .. "\n")
       end
     end
-    for _, pkg in ipairs(langs.mason_linters or {}) do
-      if not seen[pkg] then
-        seen[pkg] = true
-        want[#want + 1] = pkg
+    for _, pkg_name in ipairs(langs.mason_linters or {}) do
+      if not seen[pkg_name] then
+        seen[pkg_name] = true
+        want[#want + 1] = pkg_name
       end
     end
-    for _, pkg in ipairs(want) do
-      if not reg.is_installed(pkg) then
-        missing[#missing + 1] = pkg
+    local missing, outdated, to_install = {}, {}, {}
+    for _, pkg_name in ipairs(want) do
+      if not reg.is_installed(pkg_name) then
+        missing[#missing + 1] = pkg_name
+        to_install[#to_install + 1] = pkg_name
+      else
+        local ok_pkg, pkg = pcall(reg.get_package, pkg_name)
+        if ok_pkg and pkg then
+          local installed = pkg:get_installed_version()
+          local ok_ver, latest = pcall(pkg.get_latest_version, pkg)
+          if ok_ver and latest and installed ~= latest and pkg:is_installable({ version = latest }) then
+            outdated[#outdated + 1] = installed
+              and string.format("%s (%s -> %s)", pkg_name, installed, latest)
+              or pkg_name
+            to_install[#to_install + 1] = pkg_name
+          end
+        end
       end
     end
     if #missing > 0 then
       io.write("Installing missing Mason packages: " .. table.concat(missing, ", ") .. "\n")
+    end
+    if #outdated > 0 then
+      io.write("Updating outdated Mason packages: " .. table.concat(outdated, ", ") .. "\n")
+    end
+    if #to_install > 0 then
       io.flush()
-      mcmd.MasonInstall(missing, { quiet = true })
+      mcmd.MasonInstall(to_install, { quiet = true })
+    end
+    if all_mapped then
+      local stale_names, stale_pkgs = {}, {}
+      for _, pkg_name in ipairs(reg.get_installed_package_names()) do
+        if not seen[pkg_name] then
+          local ok_pkg, pkg = pcall(reg.get_package, pkg_name)
+          if ok_pkg and pkg then
+            stale_names[#stale_names + 1] = pkg_name
+            stale_pkgs[#stale_pkgs + 1] = pkg
+          else
+            io.stderr:write("Warning: skipping unknown installed Mason package " .. pkg_name .. "\n")
+          end
+        end
+      end
+      if #stale_pkgs > 0 then
+        table.sort(stale_names)
+        io.write("Pruning unconfigured Mason packages: " .. table.concat(stale_names, ", ") .. "\n")
+        io.flush()
+        async.run_blocking(function()
+          local results = {
+            async.wait_all(vim.tbl_map(function(pkg)
+              return function()
+                return async.wait(function(resolve)
+                  pkg:uninstall({}, function(success, err)
+                    resolve({ success, pkg.name, err })
+                  end)
+                end)
+              end
+            end, stale_pkgs)),
+          }
+          async.scheduler()
+          local failed = false
+          for _, res in ipairs(results) do
+            if not res[1] then
+              failed = true
+              io.stderr:write("Failed to uninstall Mason package " .. res[2] .. ": " .. tostring(res[3]) .. "\n")
+            end
+          end
+          if failed then
+            vim.cmd("1cq")
+          end
+        end)
+      end
+    else
+      io.stderr:write("Warning: skipping Mason pruning because not all language servers mapped to Mason packages.\n")
     end
   ' -c 'qa!'
 
