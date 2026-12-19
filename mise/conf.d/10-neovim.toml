@@ -1,0 +1,25 @@
+# Neovim language servers and linters (managed via mise instead of Mason).
+# Note: ruff and shellcheck live in 00-tools.toml; luacheck is installed via OS packages;
+# clippy is installed via rustup when rustup is present.
+
+[tools]
+# Native-binary LSP servers (no FreeBSD prebuilt release assets)
+lua-language-server = { version = "latest", os = ["linux", "macos", "windows"] }
+rust-analyzer = { version = "latest", os = ["linux", "macos", "windows"] }
+tombi = { version = "latest", os = ["linux", "macos", "windows"] }
+"github:JohnnyMorganz/luau-lsp" = { version = "latest", os = ["linux", "macos", "windows"] }
+
+# Node-backed LSP servers and linters
+"npm:@vtsls/language-server" = "latest"
+"npm:vscode-langservers-extracted" = "latest"
+"npm:yaml-language-server" = "latest"
+"npm:bash-language-server" = "latest"
+"npm:pyright" = "latest"
+"npm:eslint_d" = "latest"
+
+# Python-backed linters (installed into isolated environments via uv)
+"pypi:mypy" = "latest"
+
+# Ruby-backed LSP server and linter (installed into isolated GEM_HOMEs)
+"gem:ruby-lsp" = "latest"
+"gem:rubocop" = "latest"

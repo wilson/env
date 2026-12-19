@@ -1,9 +1,0 @@
-[tools]
-jq = "latest"
-ripgrep = "latest"
-ruff = "latest"
-shellcheck = "latest"
-tree-sitter = "latest"
-ty = "latest"
-uv = "latest"
-zig = "latest"

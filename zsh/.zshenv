@@ -67,7 +67,7 @@ _zshenv_macos() {
   typeset -gx COPYFILE_DISABLE=true
 
   # Include brew bindir in PATH if it exists.
-  # (HOMEBREW_PREFIX is used by .devtools.zsh as well)
+  # (HOMEBREW_PREFIX is used by .zshrc for completions as well)
   # Deliberately no support for non-standard Homebrew install locations
   # TODO: Migrate Homebrew setup out of this block if using it on another platform ever makes sense
   if [[ -x /opt/homebrew/bin/brew ]]; then

@@ -80,6 +80,52 @@ _cache_comp() {
     _cache_comp tree-sitter "${commands[tree-sitter]}" complete --shell zsh
   fi
 
+  if (( ${+commands[tombi]} )); then
+    _cache_comp tombi "${commands[tombi]}" completion zsh
+  fi
+
+  if (( ${+commands[tofu]} )); then
+    # OpenTofu uses posener/complete (`tofu -install-autocomplete` appends bashcompinit
+    # and a hardcoded binary path to ~/.zshrc). Generate a native #compdef shim instead
+    # that speaks COMP_LINE/COMP_POINT directly and resolves `tofu` via PATH.
+    local tmp_tofu=""
+    tmp_tofu="$(command mktemp)"
+    command cat << 'EOF' > "${tmp_tofu}"
+#compdef tofu
+# Dynamic zsh completion shim for OpenTofu (posener/complete COMP_LINE/COMP_POINT protocol).
+
+_tofu() {
+  local -x COMP_LINE="${words}"
+  local -x COMP_POINT
+  (( COMP_POINT = 1 + ${#${(j. .)words[1,CURRENT-1]}} + $#QIPREFIX + $#IPREFIX + $#PREFIX ))
+
+  local -a matches no_space with_space
+  matches=( ${(f)"$(command tofu 2>/dev/null)"} )
+  matches=( ${matches:#} )
+  (( ${#matches} > 0 )) || return 1
+
+  local item
+  for item in "${matches[@]}"; do
+    if [[ "${item}" == *" " ]]; then
+      with_space+=("${item% }")
+    else
+      no_space+=("${item}")
+    fi
+  done
+
+  local ret=1
+  (( ${#no_space} > 0 )) && compadd -S '' -- "${no_space[@]}" && ret=0
+  (( ${#with_space} > 0 )) && compadd -S ' ' -- "${with_space[@]}" && ret=0
+  return ret
+}
+
+_tofu "$@"
+EOF
+    command chmod 644 "${tmp_tofu}"
+    command mv -f "${tmp_tofu}" "${compdir_local}/_tofu"
+    echo "Updated tofu completions."
+  fi
+
   if (( ${+commands[rustup]} )); then
     _cache_comp rustup "${commands[rustup]}" completions zsh
     _cache_comp cargo "${commands[rustup]}" completions zsh cargo

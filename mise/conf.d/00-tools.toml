@@ -1,0 +1,12 @@
+[tools]
+jq = "latest"
+node = { version = "lts", os = ["linux", "macos", "windows"] }
+opentofu = "latest"
+ripgrep = "latest"
+ruby = { version = "latest", os = ["linux", "macos", "windows"] }
+ruff = "latest"
+shellcheck = "latest"
+tree-sitter = "latest"
+ty = "latest"
+uv = "latest"
+zig = "latest"

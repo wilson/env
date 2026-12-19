@@ -75,12 +75,6 @@ _zshrc_hooks() {
     uv-autoactivate || true # Run once when shell starts
   fi
 
-  # volta
-  if (( ${+commands[volta]} )); then
-    add-zsh-hook chpwd volta-autohint
-    volta-autohint || true # Run once when shell starts
-  fi
-
   # mise (completions are cached separately via zsh-cache-completions)
   if (( ${+commands[mise]} )); then
     # Isolate third-party generated activation code from our strict options

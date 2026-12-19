@@ -1,7 +1,7 @@
 #!/bin/sh
 # Idempotent cross-platform dotfiles bootstrapper.
 # Links configuration directories, installs core packages & mise tools,
-# bootstraps Neovim (Lazy, Mason, Tree-sitter), installs IBM Plex Mono,
+# bootstraps Neovim (Lazy, Tree-sitter), installs IBM Plex Mono,
 # and updates cached zsh completions.
 set -eu
 
@@ -11,8 +11,7 @@ DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
 
 IBM_PLEX_REPO="https://github.com/IBM/plex"
 
-# TODO - If mise supports OpenTofu on FreeBSD as well, merge setup_opentofu into install_mise_tools
-ALL_STAGES="links packages mise fonts neovim zsh opentofu"
+ALL_STAGES="links packages mise fonts neovim zsh"
 ONLY_STAGES=""
 SKIP_STAGES=""
 DRY_RUN=0
@@ -148,13 +147,7 @@ detect_platform() {
   _uname="$(uname -s)"
   case "${_uname}" in
     Linux*)   PLATFORM="Linux" ;;
-    Darwin*)
-      PLATFORM="Darwin"
-      if [ -x /opt/homebrew/bin/brew ]; then
-        PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
-        export PATH
-      fi
-      ;;
+    Darwin*)  PLATFORM="Darwin" ;;
     FreeBSD*) PLATFORM="FreeBSD" ;;
     MSYS_NT*) PLATFORM="MSYS2" ;;
     *)        PLATFORM="Unknown" ;;
@@ -248,25 +241,13 @@ link_dotfiles() {
   fi
 }
 
-brew_ensure_formula() {
-  _formula="${1}"
-  if ! brew list --formula "${_formula}" >/dev/null 2>&1; then
-    if [ "${DRY_RUN}" -eq 1 ]; then
-      dry "Would install Homebrew formula: ${_formula}"
-      return 0
-    fi
-    info "Installing Homebrew formula: ${_formula}"
-    brew install "${_formula}"
-  fi
-}
-
 brew_ensure_cask() {
   _cask="${1}"
   _app_path="${2:-}"
-  if brew list --cask "${_cask}" >/dev/null 2>&1; then
+  if [ -n "${_app_path}" ] && [ -e "${_app_path}" ]; then
     return 0
   fi
-  if [ -n "${_app_path}" ] && [ -e "${_app_path}" ]; then
+  if brew list --cask "${_cask}" >/dev/null 2>&1; then
     return 0
   fi
   if [ "${DRY_RUN}" -eq 1 ]; then
@@ -283,54 +264,59 @@ install_os_packages() {
   case "${PLATFORM}" in
     Darwin)
       if ! command -v brew >/dev/null 2>&1; then
-        warn "Homebrew not found; install from https://brew.sh/ and re-run install.sh."
-        return 0
+        printf 'Error: Homebrew (brew) was not found on PATH.\n' >&2
+        printf 'Install it from https://brew.sh (or ensure brew is on PATH) and re-run install.sh.\n' >&2
+        exit 1
       fi
 
       HOMEBREW_NO_ENV_HINTS=1
       HOMEBREW_NO_INSTALL_CLEANUP=1
       export HOMEBREW_NO_ENV_HINTS HOMEBREW_NO_INSTALL_CLEANUP
 
+      _installed_formulae="$(brew list --formula -1 2>/dev/null || true)"
+      _missing_formulae=""
       for _formula in git zsh neovim mise wget2 curl rsync luacheck btop; do
-        brew_ensure_formula "${_formula}"
+        case "
+${_installed_formulae}
+" in
+          *"
+${_formula}
+"*) ;;
+          *) _missing_formulae="${_missing_formulae} ${_formula}" ;;
+        esac
       done
+      if [ -n "${_missing_formulae}" ]; then
+        if [ "${DRY_RUN}" -eq 1 ]; then
+          dry "Would install Homebrew formulae:${_missing_formulae}"
+        else
+          info "Installing missing Homebrew formulae:${_missing_formulae}"
+          # shellcheck disable=SC2086
+          brew install ${_missing_formulae}
+        fi
+      fi
 
       brew_ensure_cask neovide-app "/Applications/Neovide.app"
-      if ! brew list --cask wezterm >/dev/null 2>&1; then
-        brew_ensure_cask wezterm@nightly "/Applications/WezTerm.app"
-      fi
+      brew_ensure_cask wezterm@nightly "/Applications/WezTerm.app"
       ;;
 
     FreeBSD)
       if ! command -v pkg >/dev/null 2>&1; then
-        warn "FreeBSD pkg not found; skipping OS package installation."
+        warn "FreeBSD pkg not found; skipping OS package check."
         return 0
       fi
       _missing_pkgs=""
-      # Include ripgrep/jq/shellcheck via pkg as a fallback where aqua lacks FreeBSD binaries
-      for _pkg in git zsh neovim wget2 curl rsync luacheck btop ripgrep jq shellcheck; do
+      # Include ripgrep/jq/shellcheck/node/ruby via pkg where aqua/mise lack FreeBSD binaries
+      for _pkg in git zsh neovim wget2 curl rsync luacheck btop ripgrep jq shellcheck node ruby; do
         if ! pkg info -e "${_pkg}" >/dev/null 2>&1; then
           _missing_pkgs="${_missing_pkgs} ${_pkg}"
         fi
       done
-      if [ -n "${_missing_pkgs}" ]; then
-        if [ "${DRY_RUN}" -eq 1 ]; then
-          dry "Would install FreeBSD packages: ${_missing_pkgs}"
-        else
-          info "Installing missing FreeBSD packages: ${_missing_pkgs}"
-          if [ "$(id -u)" -eq 0 ]; then
-            # shellcheck disable=SC2086
-            pkg install -y ${_missing_pkgs}
-          elif command -v sudo >/dev/null 2>&1; then
-            # shellcheck disable=SC2086
-            sudo pkg install -y ${_missing_pkgs}
-          else
-            warn "Run as root or install sudo to install: ${_missing_pkgs}"
-          fi
-        fi
-      fi
       if ! command -v mise >/dev/null 2>&1; then
-        warn "mise not found; install via 'pkg install mise' or https://mise.jdx.dev/"
+        _missing_pkgs="${_missing_pkgs} mise"
+      fi
+      if [ -n "${_missing_pkgs}" ]; then
+        warn "Missing FreeBSD packages; install as root with:"
+        printf '  pkg install -y%s\n' "${_missing_pkgs}" >&2
       fi
       ;;
 
@@ -338,7 +324,7 @@ install_os_packages() {
       if [ -f /etc/NIXOS ]; then
         if [ -z "${NIX_LD:-}" ] && [ ! -e /run/current-system/sw/share/nix-ld/lib/ld.so ]; then
           printf 'Error: nix-ld is not enabled on this NixOS host.\n' >&2
-          printf 'Set programs.nix-ld.enable = true in NixOS so mise, uv, and Mason prebuilt binaries can execute.\n' >&2
+          printf 'Set programs.nix-ld.enable = true in NixOS so mise and uv prebuilt binaries can execute.\n' >&2
           exit 1
         fi
         _missing_nix=""
@@ -452,9 +438,14 @@ install_fonts() {
 }
 
 install_mise_tools() {
+  _tofu_plugin_cache_dir="${HOME}/.cache/opentofu/plugin-cache"
+
   if ! command -v mise >/dev/null 2>&1; then
     if [ "${DRY_RUN}" -eq 1 ]; then
-      dry "mise not currently installed; would run 'mise install' after OS packages"
+      dry "mise not currently installed; would run 'mise install', 'mise upgrade', and 'mise prune' after OS packages"
+      if [ ! -d "${_tofu_plugin_cache_dir}" ]; then
+        dry "Would create ${_tofu_plugin_cache_dir} for OpenTofu"
+      fi
     else
       warn "mise not found; skipping mise tool installation."
     fi
@@ -464,41 +455,33 @@ install_mise_tools() {
   if [ "${DRY_RUN}" -eq 1 ]; then
     info "Previewing mise tools under ${DOTFILES_DIR}/mise"
     # Read DOTFILES_DIR/mise directly so dry-run works even before symlinks exist.
-    MISE_CONFIG_DIR="${DOTFILES_DIR}/mise" mise install --dry-run
-    return 0
-  fi
-
-  info "Installing tools configured under ${CONFIG_DIR}/mise via mise"
-  mise install
-  prepend_mise_shims
-}
-
-setup_opentofu() {
-  if ! command -v tofu >/dev/null 2>&1; then
-    if [ "${DRY_RUN}" -eq 1 ]; then
-      dry "OpenTofu not currently installed: would create plugin-cache dir if it were"
-    else
-      warn "OpenTofu not found; skipping plugin-cache dir creation"
+    MISE_CONFIG_DIR="${DOTFILES_DIR}/mise" mise -C "${HOME}" install --dry-run
+    MISE_CONFIG_DIR="${DOTFILES_DIR}/mise" mise -C "${HOME}" upgrade --global --dry-run
+    MISE_CONFIG_DIR="${DOTFILES_DIR}/mise" mise -C "${HOME}" prune --dry-run
+    if [ ! -d "${_tofu_plugin_cache_dir}" ]; then
+      dry "Would create ${_tofu_plugin_cache_dir} for OpenTofu"
     fi
     return 0
   fi
 
-  tofu_plugin_cache_dir="${HOME}/.cache/opentofu/plugin-cache"
-  if [ "${DRY_RUN}" -eq 1 ]; then
-    dry "Would create ${tofu_plugin_cache_dir}"
-    return 0
-  fi
+  info "Installing, upgrading, and pruning tools configured under ${CONFIG_DIR}/mise via mise"
+  mise -C "${HOME}" install
+  mise -C "${HOME}" upgrade --global --prune
+  mise -C "${HOME}" prune --yes
+  prepend_mise_shims
 
-  info "Ensuring ${tofu_plugin_cache_dir} exists, as OpenTofu will not create it automatically"
-  mkdir -p "${tofu_plugin_cache_dir}"
+  if command -v tofu >/dev/null 2>&1 && [ ! -d "${_tofu_plugin_cache_dir}" ]; then
+    info "Creating ${_tofu_plugin_cache_dir} (OpenTofu will not create it automatically)"
+    mkdir -p "${_tofu_plugin_cache_dir}"
+  fi
 }
 
 setup_neovim() {
   if ! command -v nvim >/dev/null 2>&1; then
     if [ "${DRY_RUN}" -eq 1 ]; then
-      dry "nvim not currently installed; would sync Lazy plugins, Mason packages, and Tree-sitter parsers"
+      dry "nvim not currently installed; would sync Lazy plugins and Tree-sitter parsers"
     else
-      warn "Neovim not found; skipping Neovim plugin, Mason, and Tree-sitter setup."
+      warn "Neovim not found; skipping Neovim plugin and Tree-sitter setup."
     fi
     return 0
   fi
@@ -506,7 +489,6 @@ setup_neovim() {
   if [ "${DRY_RUN}" -eq 1 ]; then
     info "Checking Neovim setup"
     dry "Would sync Neovim plugins via Lazy"
-    dry "Would update Mason registry and sync (install/update/prune) configured language servers and linters"
     if command -v rustup >/dev/null 2>&1; then
       case "$(rustup component list --installed 2>/dev/null || true)" in
         *clippy*) ;;
@@ -519,114 +501,6 @@ setup_neovim() {
 
   info "Syncing Neovim plugins via Lazy"
   nvim --headless "+Lazy! sync" +qa
-
-  info "Updating Mason registry and syncing language servers and linters"
-  nvim --headless -c 'lua
-    local ok_langs, langs = pcall(require, "custom.languages")
-    local ok_reg, reg = pcall(require, "mason-registry")
-    local ok_mlsp, mlsp = pcall(require, "mason-lspconfig")
-    local ok_cmd, mcmd = pcall(require, "mason.api.command")
-    local ok_async, async = pcall(require, "mason-core.async")
-    if not (ok_langs and ok_reg and ok_mlsp and ok_cmd and ok_async) then
-      return
-    end
-    mcmd.MasonUpdate()
-    reg.refresh()
-    local map = mlsp.get_mappings().lspconfig_to_package
-    local want, seen, all_mapped = {}, {}, next(map) ~= nil
-    for _, srv in ipairs(langs.language_servers or {}) do
-      local pkg_name = map[srv]
-      if pkg_name then
-        if not seen[pkg_name] then
-          seen[pkg_name] = true
-          want[#want + 1] = pkg_name
-        end
-      else
-        all_mapped = false
-        io.stderr:write("Warning: no Mason package mapping for LSP server " .. srv .. "\n")
-      end
-    end
-    for _, pkg_name in ipairs(langs.mason_linters or {}) do
-      if not seen[pkg_name] then
-        seen[pkg_name] = true
-        want[#want + 1] = pkg_name
-      end
-    end
-    local missing, outdated, to_install = {}, {}, {}
-    for _, pkg_name in ipairs(want) do
-      if not reg.is_installed(pkg_name) then
-        missing[#missing + 1] = pkg_name
-        to_install[#to_install + 1] = pkg_name
-      else
-        local ok_pkg, pkg = pcall(reg.get_package, pkg_name)
-        if ok_pkg and pkg then
-          local installed = pkg:get_installed_version()
-          local ok_ver, latest = pcall(pkg.get_latest_version, pkg)
-          if ok_ver and latest and installed ~= latest and pkg:is_installable({ version = latest }) then
-            outdated[#outdated + 1] = installed
-              and string.format("%s (%s -> %s)", pkg_name, installed, latest)
-              or pkg_name
-            to_install[#to_install + 1] = pkg_name
-          end
-        end
-      end
-    end
-    if #missing > 0 then
-      io.write("Installing missing Mason packages: " .. table.concat(missing, ", ") .. "\n")
-    end
-    if #outdated > 0 then
-      io.write("Updating outdated Mason packages: " .. table.concat(outdated, ", ") .. "\n")
-    end
-    if #to_install > 0 then
-      io.flush()
-      mcmd.MasonInstall(to_install, { quiet = true })
-    end
-    if all_mapped then
-      local stale_names, stale_pkgs = {}, {}
-      for _, pkg_name in ipairs(reg.get_installed_package_names()) do
-        if not seen[pkg_name] then
-          local ok_pkg, pkg = pcall(reg.get_package, pkg_name)
-          if ok_pkg and pkg then
-            stale_names[#stale_names + 1] = pkg_name
-            stale_pkgs[#stale_pkgs + 1] = pkg
-          else
-            io.stderr:write("Warning: skipping unknown installed Mason package " .. pkg_name .. "\n")
-          end
-        end
-      end
-      if #stale_pkgs > 0 then
-        table.sort(stale_names)
-        io.write("Pruning unconfigured Mason packages: " .. table.concat(stale_names, ", ") .. "\n")
-        io.flush()
-        async.run_blocking(function()
-          local results = {
-            async.wait_all(vim.tbl_map(function(pkg)
-              return function()
-                return async.wait(function(resolve)
-                  pkg:uninstall({}, function(success, err)
-                    resolve({ success, pkg.name, err })
-                  end)
-                end)
-              end
-            end, stale_pkgs)),
-          }
-          async.scheduler()
-          local failed = false
-          for _, res in ipairs(results) do
-            if not res[1] then
-              failed = true
-              io.stderr:write("Failed to uninstall Mason package " .. res[2] .. ": " .. tostring(res[3]) .. "\n")
-            end
-          end
-          if failed then
-            vim.cmd("1cq")
-          end
-        end)
-      end
-    else
-      io.stderr:write("Warning: skipping Mason pruning because not all language servers mapped to Mason packages.\n")
-    end
-  ' -c 'qa!'
 
   if command -v rustup >/dev/null 2>&1; then
     case "$(rustup component list --installed 2>/dev/null || true)" in
@@ -699,7 +573,6 @@ main() {
   if should_run fonts;    then install_fonts;       fi
   if should_run neovim;   then setup_neovim;        fi
   if should_run zsh;      then setup_zsh;           fi
-  if should_run opentofu; then setup_opentofu;      fi
 
   if [ -z "${ONLY_STAGES}" ]; then
     _post_install="${DOTFILES_DIR}/post_install.${PLATFORM}.sh"

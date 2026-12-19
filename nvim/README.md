@@ -7,7 +7,7 @@ A modular Neovim configuration with support for GUI and terminal environments.
 - Cross-platform on macOS, FreeBSD, Linux, and Windows (MSYS2)
 - Modular design with clean separation of concerns
 - Automatic GUI detection with enhanced features
-- Language server integration via Mason and native `vim.lsp.config`
+- Language server integration via `mise` and native `vim.lsp.config`/`vim.lsp.enable`
 - Native Tree-sitter highlighting with `tree-sitter-manager.nvim` and `mini.ai`
 - Configurable color modes for different environments
 
@@ -16,8 +16,8 @@ A modular Neovim configuration with support for GUI and terminal environments.
 Run the unified top-level installer from the repository root:
 
 ```sh
-# Links dotfiles, installs mise tools (including tree-sitter CLI),
-# syncs Lazy plugins, Mason servers/linters, and Tree-sitter parsers
+# Links dotfiles, installs/upgrades mise tools (CLI tools, LSP servers, linters, tree-sitter CLI),
+# syncs Lazy plugins and Tree-sitter parsers
 ../install.sh
 ```
 

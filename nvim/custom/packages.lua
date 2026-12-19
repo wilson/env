@@ -3,10 +3,8 @@
 ------------------------------------------
 local M = {}
 
--- Configure Mason v2, native vim.lsp.config(), and LspAttach keymaps
+-- Configure native vim.lsp.config(), vim.lsp.enable(), and LspAttach keymaps
 local function setup_lsp(languages_config)
-  require("mason").setup()
-
   -- Standard keybindings for all LSP servers via LspAttach
   -- (preserves per-server on_attach hooks shipped by nvim-lspconfig)
   vim.api.nvim_create_autocmd("LspAttach", {
@@ -42,13 +40,8 @@ local function setup_lsp(languages_config)
     vim.lsp.config(server_name, server_config)
   end
 
-  -- Set up mason-lspconfig v2, scoping automatic_enable to configured servers
-  -- so stale Mason installs aren't enabled after removal from language_servers
-  local language_servers = languages_config.language_servers or {}
-  require("mason-lspconfig").setup({
-    ensure_installed = language_servers,
-    automatic_enable = language_servers,
-  })
+  -- Enable configured LSP servers via native Neovim LSP (binaries managed by mise)
+  vim.lsp.enable(languages_config.language_servers or {})
 end
 
 -- Configure Lazy.nvim and set up plugins
@@ -107,13 +100,11 @@ function M.build_specs(languages_config)
       priority = 950, -- Load early to ensure it's available for LSP setup
     },
 
-    -- Mason, mason-lspconfig and LSP configuration in one place
+    -- LSP server definitions and native vim.lsp.config/enable setup
     {
-      "mason-org/mason.nvim",
+      "neovim/nvim-lspconfig",
       priority = 900,
       dependencies = {
-        "mason-org/mason-lspconfig.nvim",
-        "neovim/nvim-lspconfig",
         "hrsh7th/cmp-nvim-lsp",
       },
       config = function()

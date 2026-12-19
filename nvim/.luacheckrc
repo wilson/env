@@ -43,5 +43,4 @@ files["**/diagnostics.lua"] = {
 -- Skip external files
 exclude_files = {
   "lazy/*",
-  "mason/*",
 }

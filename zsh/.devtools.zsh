@@ -1,17 +1,10 @@
 #!/usr/bin/env zsh
 # Development tool configuration for zsh
 # This file is sourced by .zshenv
-# NOTE: Relies on `HOMEBREW_PREFIX` being set by .zshenv to indicate Homebrew support on the current platform
 
 _zshenv_devtools() {
   emulate -L zsh
   setopt err_return no_unset pipe_fail
-
-  # Mise shims dir isn't exported to the PATH by default
-  typeset -gx MISE_SHIMS_DIR="${XDG_DATA_HOME}/mise/shims"
-  if [[ -d "${MISE_SHIMS_DIR}" ]]; then
-    path=("${MISE_SHIMS_DIR}" $path)
-  fi
 
   # XDG relocation for Rust tools
   typeset -gx CARGO_HOME="${XDG_DATA_HOME}/cargo"
@@ -23,59 +16,11 @@ _zshenv_devtools() {
     path=("${cargo_bin_dir}" $path)
   fi
 
-  # Volta Environment Setup
+  # Volta (appended so `volta run` stays available for pinned projects without
+  # letting Volta shims shadow mise-managed node or OS binaries)
   typeset -gx VOLTA_HOME="${XDG_CONFIG_HOME}/volta"
-  if [[ -d "${VOLTA_HOME}" ]]; then
-    path=("${VOLTA_HOME}/bin" $path)
-  else
-    if (( ${+commands[volta]} )); then
-      print -rlu2 -- "Volta is installed, but VOLTA_HOME dir was not found at ${VOLTA_HOME}" ""
-    fi
-  fi
-
-  # Overkill Ruby PATH precision.
-  # Only proceed if we have Homebrew and its Ruby isn't already first in PATH
-  if [[ -n "${HOMEBREW_PREFIX:-}" ]]; then
-    # Expected Ruby binary directory
-    local ruby_bin_dir="${HOMEBREW_PREFIX}/opt/ruby/bin"
-
-    if [[ -x "${ruby_bin_dir}/ruby" ]]; then
-      # Set Ruby development flags
-      typeset -gx LDFLAGS="-L${HOMEBREW_PREFIX}/opt/ruby/lib"
-      typeset -gx CPPFLAGS="-I${HOMEBREW_PREFIX}/opt/ruby/include"
-      typeset -gx PKG_CONFIG_PATH="${HOMEBREW_PREFIX}/opt/ruby/lib/pkgconfig"
-
-      # Only perform expensive setup if the PATH was actually wrong.
-      if [[ ! "${commands[ruby]:-}" -ef "${ruby_bin_dir}/ruby" ]]; then
-        local ruby_version=""
-        # Get user gems based on Ruby version
-        if ruby_version="$(command "${ruby_bin_dir}/ruby" -e 'puts Gem.ruby_version' 2>/dev/null)"; then
-          local user_gems_bin="${XDG_DATA_HOME}/gem/ruby/${ruby_version}/bin"
-          # Set GEM_HOME to user directory
-          typeset -gx GEM_HOME="${XDG_DATA_HOME}/gem/ruby/${ruby_version}"
-
-          # Find system gems directory
-          local latest_system_gems_dir=""
-          if [[ -d "${HOMEBREW_PREFIX}/lib/ruby/gems" ]]; then
-            latest_system_gems_dir="$(command find "${HOMEBREW_PREFIX}/lib/ruby/gems" -maxdepth 1 -type d 2>/dev/null | command sort -V | command tail -n 1)"
-          fi
-
-          # Force Ruby paths to the very beginning of PATH
-          if [[ -n "${latest_system_gems_dir}" ]]; then
-            local system_gems_bin="${latest_system_gems_dir}/bin"
-            path=("${ruby_bin_dir}" "${user_gems_bin}" "${system_gems_bin}" $path)
-          else
-            path=("${ruby_bin_dir}" "${user_gems_bin}" $path)
-          fi
-        else
-          print -rlu2 -- "Unable to determine Ruby version, aborting Ruby/RubyGems PATH setup" ""
-        fi
-      fi
-    fi
-  fi
-
-  if (( ${+commands[ri]} )); then
-    typeset -gx RI='-f ansi --no-gems'
+  if [[ -d "${VOLTA_HOME}/bin" ]]; then
+    path+=("${VOLTA_HOME}/bin")
   fi
 
   # Find latest Python installation using zsh's numeric glob sorting
@@ -129,6 +74,18 @@ _zshenv_devtools() {
       typeset -gx JAVA_HOME="${detected_java_home}"
       path=("${JAVA_HOME}/bin" $path)
     fi
+  fi
+
+  # Mise shims dir isn't exported to the PATH by default.
+  # Prepended last so mise-managed runtimes (ruby, node, etc.) take precedence over
+  # OS toolchains in non-interactive shells, matching `mise activate zsh`.
+  typeset -gx MISE_SHIMS_DIR="${XDG_DATA_HOME}/mise/shims"
+  if [[ -d "${MISE_SHIMS_DIR}" ]]; then
+    path=("${MISE_SHIMS_DIR}" $path)
+  fi
+
+  if (( ${+commands[ri]} )); then
+    typeset -gx RI='-f ansi --no-gems'
   fi
 }
 

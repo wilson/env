@@ -5,7 +5,8 @@
 
 local M = {}
 
--- Language servers to be installed and configured
+-- Language servers enabled via native vim.lsp.enable()
+-- Binaries are managed by mise (see mise/conf.d/10-neovim.toml)
 M.language_servers = {
   "lua_ls",             -- Lua language server
   "rust_analyzer",      -- Rust language server
@@ -21,12 +22,12 @@ M.language_servers = {
   "bashls",             -- Bash language server
 }
 
--- Linters to be installed and configured
+-- Linters configured for nvim-lint (installed via mise, OS packages, or rustup)
 M.linters = {
   "luacheck",     -- Lua linter
   "ruff",         -- Python linter (replaces pylint)
   "mypy",         -- Python type checker
-  "eslint",       -- JavaScript/TypeScript linter
+  "eslint_d",     -- JavaScript/TypeScript linter
   "rubocop",      -- Ruby linter
   "clippy",       -- Rust linter
   "shellcheck",   -- Shell script linter that supports Bash/Zsh
@@ -36,8 +37,8 @@ M.linters = {
 M.linters_by_ft = {
   lua = {"luacheck"},
   python = {"ruff", "mypy"},  -- ruff instead of pylint
-  javascript = {"eslint"},
-  typescript = {"eslint"},
+  javascript = {"eslint_d"},
+  typescript = {"eslint_d"},
   ruby = {"rubocop"},
   rust = {"clippy"},
   sh = {"shellcheck"},
@@ -237,14 +238,6 @@ M.server_settings = {
       },
     },
   },
-}
-
--- Linters managed via Mason (shellcheck and ruff are managed by mise; clippy by rustup)
-M.mason_linters = {
-  "luacheck",
-  "mypy",
-  "eslint_d",
-  "rubocop",
 }
 
 return M
