@@ -532,13 +532,39 @@ setup_neovim() {
   fi
 
   if command -v tree-sitter >/dev/null 2>&1; then
-    info "Ensuring Tree-sitter parsers are installed"
+    info "Ensuring Tree-sitter parsers and queries are up to date"
     nvim --headless -c 'lua
       local ok_langs, langs = pcall(require, "custom.languages")
+      local ok_cfg, cfg = pcall(require, "tree-sitter-manager.config")
       local ok_util, util = pcall(require, "tree-sitter-manager.util")
-      if not (ok_langs and ok_util) then
+      if not (ok_langs and ok_cfg and ok_util) then
         return
       end
+
+      -- Re-point query symlinks that target an older tree-sitter-manager.nvim location
+      local query_dir = cfg.cfg.query_dir
+      if query_dir and vim.uv.fs_stat(query_dir) then
+        local relinked = {}
+        for name, ftype in vim.fs.dir(query_dir) do
+          if ftype == "link" then
+            local qpath = vim.fs.joinpath(query_dir, name)
+            local expected = vim.fs.normalize(vim.fs.joinpath(util.PLUGIN_ROOT, "runtime/queries", name))
+            local target = vim.uv.fs_readlink(qpath)
+            if target and vim.fs.normalize(target) ~= expected and vim.uv.fs_stat(expected) then
+              vim.fs.rm(qpath, { force = true })
+              if vim.uv.fs_symlink(expected, qpath, { dir = true }) then
+                relinked[#relinked + 1] = name
+              end
+            end
+          end
+        end
+        if #relinked > 0 then
+          table.sort(relinked)
+          io.write("Repaired Tree-sitter query symlinks: " .. table.concat(relinked, ", ") .. "\n")
+          io.flush()
+        end
+      end
+
       local missing = {}
       for _, parser in ipairs(langs.treesitter_parsers or {}) do
         if not util.is_installed(parser) then
