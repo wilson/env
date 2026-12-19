@@ -47,11 +47,48 @@ local close_tab = {
   end),
 }
 
+local apply_tab_title = wezterm.action_callback(function(window, _pane, line)
+  -- `line` is nil on cancel (Ctrl-C, or Escape when empty) and "" on empty Enter (resets title).
+  if line then
+    window:active_tab():set_title(line)
+  end
+end)
+
+local rename_tab = {
+  key = 'i',
+  action = wezterm.action_callback(function(window, pane)
+    window:perform_action(
+      wezterm.action.PromptInputLine {
+        description = 'Rename tab (empty to reset)',
+        initial_value = window:active_tab():get_title(),
+        action = apply_tab_title,
+      },
+      pane
+    )
+  end),
+}
+
+local move_tab_left = wezterm.action.MoveTabRelative(-1)
+local move_tab_right = wezterm.action.MoveTabRelative(1)
+
 config.keys = {
   merge({ mods = 'SUPER' }, spawn_new_tab),
   merge({ mods = 'CTRL|SHIFT' }, spawn_new_tab),
   merge({ mods = 'SUPER' }, close_tab),
   merge({ mods = 'CTRL|SHIFT' }, close_tab),
+  merge({ mods = 'SUPER' }, rename_tab),
+  merge({ mods = 'CTRL|SHIFT' }, rename_tab),
+  -- Move active tab left/right: Cmd-[ / Cmd-] on macOS, Ctrl-Shift-{ / Ctrl-Shift-} elsewhere.
+  -- Punctuation is not shift-normalized by WezTerm, so mirror its default key permutation
+  -- across shifted/unshifted representations for X11/Wayland/macOS/Windows consistency.
+  { key = '[', mods = 'SUPER', action = move_tab_left },
+  { key = ']', mods = 'SUPER', action = move_tab_right },
+  { key = '{', mods = 'CTRL|SHIFT', action = move_tab_left },
+  { key = '}', mods = 'CTRL|SHIFT', action = move_tab_right },
+  { key = '[', mods = 'CTRL|SHIFT', action = move_tab_left },
+  { key = ']', mods = 'CTRL|SHIFT', action = move_tab_right },
+  { key = '{', mods = 'CTRL', action = move_tab_left },
+  { key = '}', mods = 'CTRL', action = move_tab_right },
 }
 
 return config
