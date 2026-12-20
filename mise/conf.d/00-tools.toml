@@ -1,5 +1,6 @@
 [tools]
 "github:ivankovic/omnidiff" = { version = "latest", os = ["linux", "macos", "windows"] }
+cmake = "latest"
 jq = "latest"
 node = { version = "lts", os = ["linux", "macos", "windows"] }
 opentofu = "latest"
