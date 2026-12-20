@@ -68,23 +68,34 @@ local rename_tab = {
   end),
 }
 
+local clear_scrollback = {
+  key = 'k',
+  action = wezterm.action.ClearScrollback 'ScrollbackAndViewport',
+}
+
 local move_tab_left = wezterm.action.MoveTabRelative(-1)
 local move_tab_right = wezterm.action.MoveTabRelative(1)
 
 config.keys = {
+  -- Basic tab management
   merge({ mods = 'SUPER' }, spawn_new_tab),
   merge({ mods = 'CTRL|SHIFT' }, spawn_new_tab),
   merge({ mods = 'SUPER' }, close_tab),
   merge({ mods = 'CTRL|SHIFT' }, close_tab),
   merge({ mods = 'SUPER' }, rename_tab),
   merge({ mods = 'CTRL|SHIFT' }, rename_tab),
+
+  -- Clears the scrollback and viewport leaving the prompt line the new first line.
+  merge({ mods = 'SUPER' }, clear_scrollback),
+  merge({ mods = 'CTRL|SHIFT' }, clear_scrollback),
+
   -- Move active tab left/right: Cmd-[ / Cmd-] on macOS, Ctrl-Shift-{ / Ctrl-Shift-} elsewhere.
   -- Punctuation is not shift-normalized by WezTerm, so mirror its default key permutation
   -- across shifted/unshifted representations for X11/Wayland/macOS/Windows consistency.
+  -- NB: This is not overwriting how 'SUPER|SHIFT + [' aka 'SUPER + {' et al work on macOS.
+  -- Those continue to switch tabs, instead of moving them.
   { key = '[', mods = 'SUPER', action = move_tab_left },
   { key = ']', mods = 'SUPER', action = move_tab_right },
-  { key = '{', mods = 'CTRL|SHIFT', action = move_tab_left },
-  { key = '}', mods = 'CTRL|SHIFT', action = move_tab_right },
   { key = '[', mods = 'CTRL|SHIFT', action = move_tab_left },
   { key = ']', mods = 'CTRL|SHIFT', action = move_tab_right },
   { key = '{', mods = 'CTRL', action = move_tab_left },
