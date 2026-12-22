@@ -179,9 +179,11 @@ HostKey ${HOST_KEY_RSA}
 KexAlgorithms -curve25519-*,ecdh-*,diffie-hellman-*
 RequiredRSASize ${MIN_RSA_BITS}
 
-# Admin-only, strict public-key authentication
+# Strict public-key authentication; admin group membership is enforced via
+# pam_group.so in /etc/pam.d/${PAM_SERVICE} (upstream OpenSSH's AllowGroups
+# calls getgrouplist() with macOS's NGROUPS_MAX=16 limit and fails when a user
+# belongs to >16 groups).
 PermitRootLogin no
-AllowGroups admin
 PubkeyAuthentication yes
 AuthenticationMethods publickey
 PasswordAuthentication no
@@ -206,6 +208,7 @@ EOF
 # Dedicated PAM policy for Homebrew sshd, decoupled from macOS Remote Login (pam_sacl).
 auth       required       pam_opendirectory.so try_first_pass
 account    required       pam_nologin.so
+account    required       pam_group.so group=admin
 account    required       pam_opendirectory.so
 password   required       pam_deny.so
 session    required       pam_launchd.so
