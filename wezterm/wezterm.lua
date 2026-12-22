@@ -11,6 +11,8 @@ config.color_scheme = 'Moonfly (Gogh)'
 
 config.audible_bell = 'Disabled'
 
+config.scrollback_lines = 15000
+
 -- Lua core lacks a "merge properties with object and return the new object" function.
 local function merge(t1, t2)
   local newobj = {}
