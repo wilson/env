@@ -5,7 +5,12 @@ all: lint
 lint: lint-sh lint-lua lint-zsh lint-json lint-toml
 
 lint-sh:
-	shellcheck install.sh
+	@set -- install.sh; \
+	for f in scripts/*.sh scripts/*/*.sh; do \
+		[ -f "$$f" ] || continue; \
+		set -- "$$@" "$$f"; \
+	done; \
+	shellcheck "$$@"
 
 lint-lua:
 	luacheck --config nvim/.luacheckrc nvim/init.lua nvim/custom/*.lua

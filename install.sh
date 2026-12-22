@@ -151,11 +151,21 @@ dry()  { printf '[dry-run] %s\n' "$*"; }
 detect_platform() {
   _uname="$(uname -s)"
   case "${_uname}" in
-    Linux*)   PLATFORM="Linux" ;;
-    Darwin*)  PLATFORM="Darwin" ;;
-    FreeBSD*) PLATFORM="FreeBSD" ;;
-    MSYS_NT*) PLATFORM="MSYS2" ;;
-    *)        PLATFORM="Unknown" ;;
+    Linux*)   PLATFORM="Linux";   PLATFORM_DIR="linux" ;;
+    Darwin*)  PLATFORM="Darwin";  PLATFORM_DIR="darwin" ;;
+    FreeBSD*) PLATFORM="FreeBSD"; PLATFORM_DIR="freebsd" ;;
+    *)
+      case "${MSYSTEM:-}" in
+        UCRT64|CLANG64|CLANGARM64)
+          PLATFORM="MSYS2"
+          PLATFORM_DIR="msys2"
+          ;;
+        *)
+          PLATFORM="Unknown"
+          PLATFORM_DIR=""
+          ;;
+      esac
+      ;;
   esac
 }
 
@@ -224,7 +234,7 @@ link_dotfiles() {
 
     # Special-case directories that do not map into ${XDG_CONFIG_HOME}
     case "${_pkg_name}" in
-      home) continue ;;
+      home|scripts) continue ;;
     esac
 
     link_target "${_pkg}" "${CONFIG_DIR}/${_pkg_name}"
@@ -280,7 +290,7 @@ install_os_packages() {
 
       _installed_formulae="$(brew list --formula -1 2>/dev/null || true)"
       _missing_formulae=""
-      for _formula in git zsh neovim mise wget2 curl rsync luacheck btop; do
+      for _formula in git zsh neovim mise wget2 curl openssh rsync luacheck btop; do
         case "
 ${_installed_formulae}
 " in
@@ -608,6 +618,26 @@ setup_zsh() {
   '
 }
 
+report_platform_scripts() {
+  if [ -z "${PLATFORM_DIR}" ]; then
+    return 0
+  fi
+  _scripts_dir="${DOTFILES_DIR}/scripts/${PLATFORM_DIR}"
+  if [ ! -d "${_scripts_dir}" ]; then
+    return 0
+  fi
+  _found=0
+  for _script in "${_scripts_dir}"/*; do
+    if [ -f "${_script}" ] && [ -x "${_script}" ]; then
+      if [ "${_found}" -eq 0 ]; then
+        info "Optional ${PLATFORM} scripts available (not run automatically):"
+        _found=1
+      fi
+      printf '  %s\n' "${_script#"${DOTFILES_DIR}/"}"
+    fi
+  done
+}
+
 main() {
   detect_platform
   prepend_mise_shims
@@ -635,6 +665,10 @@ main() {
     info "Dry run complete (no changes were made)."
   else
     info "Dotfiles installation complete."
+  fi
+
+  if [ -z "${ONLY_STAGES}" ]; then
+    report_platform_scripts
   fi
 }
 
