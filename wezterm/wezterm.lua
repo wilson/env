@@ -13,6 +13,9 @@ config.audible_bell = 'Disabled'
 
 config.scrollback_lines = 15000
 
+-- Re-enable if I ever start using the remote-muxing features of WezTerm.
+config.mux_enable_ssh_agent = false
+
 -- Lua core lacks a "merge properties with object and return the new object" function.
 local function merge(t1, t2)
   local newobj = {}
