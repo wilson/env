@@ -25,6 +25,8 @@ function M.setup()
       '<Cmd>bd<CR>',
       { desc = 'Delete buffer' }
     )
+    -- Map Cmd-v to paste from system clipboard in command-line mode
+    vim.keymap.set('c', '<D-v>', '<C-r>+', { desc = 'Paste from system clipboard' })
   end
 end
 
