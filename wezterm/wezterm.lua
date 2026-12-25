@@ -78,6 +78,20 @@ local clear_scrollback = {
   action = wezterm.action.ClearScrollback 'ScrollbackAndViewport',
 }
 
+local is_windows = wezterm.target_triple:find('windows') ~= nil
+
+if is_windows then
+  local scoop_root = (os.getenv('SCOOP') or (wezterm.home_dir .. '/scoop')):gsub('[/\\]+$', '')
+  local msys2_shell = scoop_root .. '/apps/msys2/current/msys2_shell.cmd'
+  local msys2_ucrt64_zsh = { msys2_shell, '-defterm', '-here', '-no-start', '-ucrt64', '-shell', 'zsh' }
+
+  config.default_prog = msys2_ucrt64_zsh
+  config.launch_menu = {
+    { label = 'MSYS2 UCRT64 (zsh)', args = msys2_ucrt64_zsh },
+    { label = 'PowerShell', args = { 'powershell.exe', '-NoLogo' } },
+  }
+end
+
 local function make_scrollback_default_path()
   local dir
   local created_dir

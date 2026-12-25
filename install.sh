@@ -158,7 +158,7 @@ detect_platform() {
       case "${MSYSTEM:-}" in
         UCRT64|CLANG64|CLANGARM64)
           PLATFORM="MSYS2"
-          PLATFORM_DIR="msys2"
+          PLATFORM_DIR="windows"
           ;;
         *)
           PLATFORM="Unknown"
