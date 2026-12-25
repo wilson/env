@@ -6,7 +6,7 @@ lint: lint-sh lint-lua lint-zsh lint-json lint-toml
 
 lint-sh:
 	@set -- install.sh; \
-	for f in scripts/*.sh scripts/*/*.sh; do \
+	for f in mise/*.sh scripts/*.sh scripts/*/*.sh; do \
 		[ -f "$$f" ] || continue; \
 		set -- "$$@" "$$f"; \
 	done; \

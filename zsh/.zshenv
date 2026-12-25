@@ -64,8 +64,9 @@ _zshenv_macos() {
 
   local macos_path_helper="/usr/libexec/path_helper"
   if [[ -x "${macos_path_helper}" ]]; then
-    # Configure Apple's base system paths (including /etc/paths.d/)
-    eval "$(command "${macos_path_helper}" -s)"
+    # Configure Apple's base system paths (including /etc/paths.d/).
+    # Hide MANPATH so path_helper doesn't prepend /usr/share/man ahead of Homebrew/mise/XDG man pages.
+    eval "$(unset MANPATH; command "${macos_path_helper}" -s)"
   fi
 
   # Prevent .DS_Store files in archives
@@ -107,10 +108,17 @@ _zshenv_init() {
     source "${ZDOTDIR}/.misctools.zsh"
   fi
 
-  # Add XDG local bin path if present
+  # Add XDG local bin and man paths if present
   # Last on purpose
   if [[ -d "${XDG_LOCAL_HOME}/bin" ]]; then
     path=("${XDG_LOCAL_HOME}/bin" $path)
+  fi
+  if [[ -d "${XDG_DATA_HOME}/man" ]]; then
+    # Preserve trailing empty entry so man(1) still appends system and PATH-derived defaults
+    case ":${MANPATH:-}:" in
+      *":${XDG_DATA_HOME}/man:"*) ;;
+      *) typeset -gx MANPATH="${XDG_DATA_HOME}/man:${MANPATH:-}" ;;
+    esac
   fi
 }
 

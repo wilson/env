@@ -12,3 +12,6 @@ tree-sitter = "latest"
 ty = "latest"
 uv = "latest"
 zig = "latest"
+
+[hooks]
+postinstall = "${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}/sync-manpages.sh"
