@@ -143,6 +143,10 @@ EOF
     _cache_comp wezterm "${commands[wezterm]}" shell-completion --shell zsh
   fi
 
+  if (( ${+commands[cf]} )); then
+    _cache_comp cf "${commands[cf]}" complete zsh
+  fi
+
   if (( ${+commands[orbctl]} )); then
     local orbstack_comp_dir="${HOME}/.orbstack/shell/completions/zsh"
     if [[ -d "${orbstack_comp_dir}" ]]; then
