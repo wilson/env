@@ -15,12 +15,13 @@ if ! (( ${+commands[jq]} )); then
 fi
 
 if (( $# < 1 )); then
-  print -rlu2 -- "Usage: iarchive <archive name without trailing filename(s)>" ""
+  print -rlu2 -- "Usage: iarchive <archive name without trailing filename(s)> [ia download args...]" ""
   return 1
 fi
 
 local archive_name="$1"
+shift
 
-ia metadata "${archive_name}" \
-  | jq -j '.files[] | select(.source == "original" and (.format | IN("Metadata", "Item Tile") | not)) | "\(.name)\u0000"' \
-  | xargs -0 ia download "${archive_name}" --checksum
+command ia metadata -- "${archive_name}" \
+  | command jq -j '.files[] | select(.source == "original" and (.format | IN("Metadata", "Item Tile") | not)) | "\(.name)\u0000"' \
+  | command xargs -0 -r "${commands[ia]}" download --checksum "$@" -- "${archive_name}"
