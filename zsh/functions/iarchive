@@ -1,0 +1,26 @@
+#autoload
+# Download a target Internet Archive dataset's "original" contents, omitting metadata.
+# Requires the `ia` utility: https://github.com/jjjake/internetarchive
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+if ! (( ${+commands[ia]} )); then
+  print -rlu2 -- "'ia' command not found, install the 'internetarchive' package." ""
+  return 1
+fi
+
+if ! (( ${+commands[jq]} )); then
+  print -rlu2 -- "'jq' command not found, install the 'jq' package." ""
+  return 1
+fi
+
+if (( $# < 1 )); then
+  print -rlu2 -- "Usage: iarchive <archive name without trailing filename(s)>" ""
+  return 1
+fi
+
+local archive_name="$1"
+
+ia metadata "${archive_name}" \
+  | jq -j '.files[] | select(.source == "original" and (.format | IN("Metadata", "Item Tile") | not)) | "\(.name)\u0000"' \
+  | xargs -0 ia download "${archive_name}" --checksum
