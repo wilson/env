@@ -78,6 +78,92 @@ local clear_scrollback = {
   action = wezterm.action.ClearScrollback 'ScrollbackAndViewport',
 }
 
+local function make_scrollback_default_path()
+  local dir
+  local created_dir
+  if not is_windows then
+    local ok, stdout = wezterm.run_child_process({ 'mktemp', '-d' })
+    if ok and stdout then
+      dir = stdout:gsub('[\r\n]+$', '')
+      if dir ~= '' then
+        created_dir = dir
+      end
+    end
+  end
+  if not dir or dir == '' then
+    dir = (os.getenv('TMPDIR') or os.getenv('TEMP') or os.getenv('TMP') or '/tmp'):gsub('[/\\]+$', '')
+  end
+  return dir .. '/' .. os.date('scrollback-%Y%m%d-%H%M%S.txt'), created_dir
+end
+
+local function expand_home_prefix(path)
+  if path:sub(1, 2) == '~/' then
+    return wezterm.home_dir .. '/' .. path:sub(3)
+  end
+  return path
+end
+
+local function open_in_editor(window, pane, target_path)
+  local args
+  if is_windows then
+    args = { os.getenv('VISUAL') or os.getenv('EDITOR') or 'nvim', target_path }
+  else
+    -- Run via login shell so GUI WezTerm inherits PATH and VISUAL/EDITOR from ~/.zshenv
+    local shell = os.getenv('SHELL') or 'zsh'
+    args = { shell, '-lc', 'exec "${VISUAL:-${EDITOR:-nvim}}" "$1"', '_', target_path }
+  end
+  window:perform_action(
+    wezterm.action.SpawnCommandInNewTab {
+      args = args,
+      domain = 'CurrentPaneDomain',
+    },
+    pane
+  )
+end
+
+local export_scrollback = {
+  key = 'a',
+  mods = 'CTRL|SHIFT',
+  action = wezterm.action_callback(function(window, pane)
+    local text = pane:get_logical_lines_as_text(pane:get_dimensions().scrollback_rows)
+    local default_path, created_dir = make_scrollback_default_path()
+
+    window:perform_action(
+      wezterm.action.PromptInputLine {
+        description = 'Export scrollback to file (opens in $VISUAL/$EDITOR)',
+        initial_value = default_path,
+        action = wezterm.action_callback(function(win, inner_pane, line)
+          if not line or line == '' then
+            if created_dir then os.remove(created_dir) end
+            return
+          end
+
+          local target_path = expand_home_prefix(line)
+          if created_dir and target_path:sub(1, #created_dir + 1) ~= created_dir .. '/' then
+            os.remove(created_dir)
+          end
+
+          local f, err = io.open(target_path, 'w')
+          if not f then
+            if created_dir then os.remove(created_dir) end
+            win:toast_notification('WezTerm', 'Failed to write ' .. target_path .. ': ' .. tostring(err), nil, 5000)
+            return
+          end
+
+          f:write(text)
+          if text ~= '' and text:sub(-1) ~= '\n' then
+            f:write('\n')
+          end
+          f:close()
+
+          open_in_editor(win, inner_pane, target_path)
+        end),
+      },
+      pane
+    )
+  end),
+}
+
 local move_tab_left = wezterm.action.MoveTabRelative(-1)
 local move_tab_right = wezterm.action.MoveTabRelative(1)
 
@@ -93,6 +179,9 @@ config.keys = {
   -- Clears the scrollback and viewport leaving the prompt line the new first line.
   merge({ mods = 'SUPER' }, clear_scrollback),
   merge({ mods = 'CTRL|SHIFT' }, clear_scrollback),
+
+  -- Export entire scrollback buffer to a file (defaulting to a private mktemp dir) and open in $VISUAL/$EDITOR.
+  export_scrollback,
 
   -- Move active tab left/right: Cmd-[ / Cmd-] on macOS, Ctrl-Shift-{ / Ctrl-Shift-} elsewhere.
   -- Punctuation is not shift-normalized by WezTerm, so mirror its default key permutation
