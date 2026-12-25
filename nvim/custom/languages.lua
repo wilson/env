@@ -59,6 +59,23 @@ M.treesitter_parsers = {
   "gitcommit", "git_rebase", "gitattributes", "gitignore",
 }
 
+-- Filetypes exempted from native vim.treesitter.start() in favor of bundled Vim syntax.
+-- Maps Neovim filetype -> Tree-sitter parser name (also suppresses auto_install).
+M.treesitter_disabled_filetypes = {
+  -- tree-sitter's ssh_config grammar fails to parse OpenSSH's `^` prepend modifier
+  -- (e.g. `HostKeyAlgorithms ^ssh-mldsa44-ed25519`), producing an ERROR node with no
+  -- highlight; Neovim's bundled syntax/sshconfig.vim handles it and PQ algorithms cleanly.
+  sshconfig = "ssh_config",
+}
+
+-- Start native Tree-sitter highlighting for a buffer unless its filetype is exempted.
+function M.start_treesitter(buf)
+  local ft = vim.bo[buf].filetype
+  if ft ~= "" and not M.treesitter_disabled_filetypes[ft] then
+    pcall(vim.treesitter.start, buf)
+  end
+end
+
 -- Server-specific configurations for LSP
 -- These will be passed to the respective language server setup
 M.server_settings = {

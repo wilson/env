@@ -234,7 +234,7 @@ link_dotfiles() {
 
     # Special-case directories that do not map into ${XDG_CONFIG_HOME}
     case "${_pkg_name}" in
-      home|scripts) continue ;;
+      home|scripts|ssh) continue ;;
     esac
 
     link_target "${_pkg}" "${CONFIG_DIR}/${_pkg_name}"
@@ -253,6 +253,26 @@ link_dotfiles() {
       _filename="$(basename "${_file_path}")"
       link_target "${_file_path}" "${HOME}/.${_filename}"
     done
+  fi
+
+  # Keep ~/.ssh as a real 0700 directory outside git; symlink only ~/.ssh/config.
+  if [ -f "${DOTFILES_DIR}/ssh/config" ]; then
+    _ssh_dir="${HOME}/.ssh"
+    if [ -L "${_ssh_dir}" ]; then
+      warn "${_ssh_dir} is a symlink; skipping ~/.ssh/config setup (convert ${_ssh_dir} to a real 0700 directory first)."
+    else
+      if [ "${DRY_RUN}" -eq 1 ]; then
+        if [ ! -d "${_ssh_dir}" ]; then
+          dry "Would create ${_ssh_dir} (mode 0700)"
+        fi
+        dry "Would ensure mode 0700 on ${_ssh_dir} and mode 0600 on ${DOTFILES_DIR}/ssh/config"
+      else
+        mkdir -p "${_ssh_dir}"
+        chmod 700 "${_ssh_dir}"
+        chmod 600 "${DOTFILES_DIR}/ssh/config"
+      fi
+      link_target "${DOTFILES_DIR}/ssh/config" "${_ssh_dir}/config"
+    fi
   fi
 }
 

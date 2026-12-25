@@ -198,11 +198,15 @@ local function setup_treesitter_manager(languages_config)
   local bundled_parsers = {
     "c", "diff", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc",
   }
+  local noauto_install = vim.list_extend(
+    vim.deepcopy(bundled_parsers),
+    vim.tbl_values(languages_config.treesitter_disabled_filetypes or {})
+  )
   -- Only attempt parser builds when tree-sitter CLI is installed on $PATH
   local has_ts_cli = vim.fn.executable("tree-sitter") == 1
   tsm.setup({
     assume_installed = bundled_parsers,
-    noauto_install = bundled_parsers,
+    noauto_install = noauto_install,
     ensure_installed = has_ts_cli and (languages_config.treesitter_parsers or {}) or {},
     auto_install = has_ts_cli,
     -- Managed natively via vim.treesitter.start()/stop() for GUIMode/TerminalMode

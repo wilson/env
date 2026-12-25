@@ -24,9 +24,12 @@ function M.apply_gui_mode(theme)
     end
   end
 
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype ~= "" then
-      pcall(vim.treesitter.start, buf)
+  local languages = _G.require_and_setup("custom.languages", false)
+  if languages then
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) then
+        languages.start_treesitter(buf)
+      end
     end
   end
 

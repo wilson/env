@@ -1,0 +1,50 @@
+# Ignore macOS-specific directives (e.g. UseKeychain) when using upstream OpenSSH.
+# Must appear before any included files that might reference them.
+IgnoreUnknown UseKeychain
+
+# Per-machine, private, and platform-local blocks (e.g. OrbStack, GCP IAP, friends' hosts).
+# Must appear before any Host/Match block so included files are not scoped to a single host;
+# OpenSSH silently ignores missing Include targets.
+Include config.local
+
+# Active personal LAN hosts
+Host tenrai tenrai.defiler.io tenrai.local
+  HostKeyAlias tenrai.defiler.io
+  Port 2222
+
+Host denkou denkou.defiler.io denkou.local
+  HostKeyAlias denkou.defiler.io
+  Port 2222
+
+Host apex apex.defiler.io apex.local
+  HostKeyAlias apex.defiler.io
+  Port 60222
+  IdentityFile ~/.ssh/id_ed25519_henge
+
+# Public code hosts
+Host github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519_henge
+
+Host codeberg.org
+  User git
+  IdentityFile ~/.ssh/id_02026
+
+# Fallback keys for hosts that do not specify an exclusive identity (e.g. personal/LAN hosts)
+Host * !github.com !codeberg.org
+  IdentityFile ~/.ssh/id_mldsa44_ed25519
+  IdentityFile ~/.ssh/id_ed25519_henge
+  IdentityFile ~/.ssh/id_02026
+
+# Universal defaults (placed last so earlier Host blocks and config.local can override)
+Host *
+  IdentitiesOnly yes
+  # Prefer post-quantum hybrid host keys when offered (requires OpenSSH 10.6+)
+  HostKeyAlgorithms ^ssh-mldsa44-ed25519
+  ServerAliveInterval 20
+  ServerAliveCountMax 3
+  TCPKeepAlive yes
+  StrictHostKeyChecking ask
+  HostbasedAuthentication no
+  GSSAPIAuthentication no
+  ForwardAgent no

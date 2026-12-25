@@ -20,10 +20,12 @@ function M.setup()
     desc = "Disable 'listchars' highlighting on blank unified diff lines",
   })
 
+  local languages = _G.require_and_setup("custom.languages", false)
+
   vim.api.nvim_create_autocmd("FileType", {
     callback = function(args)
-      if not vim.g.terminal_mode and vim.bo[args.buf].filetype ~= "" then
-        pcall(vim.treesitter.start, args.buf)
+      if not vim.g.terminal_mode and languages then
+        languages.start_treesitter(args.buf)
       end
     end,
     desc = "Enable native Tree-sitter highlighting outside TerminalMode",
