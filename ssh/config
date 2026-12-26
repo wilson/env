@@ -16,6 +16,10 @@ Host denkou denkou.defiler.io denkou.local
   HostKeyAlias denkou.defiler.io
   Port 2222
 
+Host halo halo.defiler.io halo.local
+  HostKeyAlias halo.defiler.io
+  Port 2222
+
 Host apex apex.defiler.io apex.local
   HostKeyAlias apex.defiler.io
   Port 60222
