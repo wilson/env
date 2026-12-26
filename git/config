@@ -24,6 +24,8 @@
   nuke = clean -f -d -x
   # Show tagged releases
   releases = log --tags --simplify-by-decoration --pretty='format:%ai %d'
+  # :sunrise_over_mountains:
+  sunrise = commit --allow-empty -m "🌄"
 [checkout]
   guess = false
   workers = 0 # Use the number of logical CPU cores as the worker count
@@ -54,15 +56,15 @@
 [rerere]
   enabled = true
 [lfs "customtransfer.xet"]
-	path = git-xet
-	args = transfer
-	concurrent = true
+  path = git-xet
+  args = transfer
+  concurrent = true
 [filter "lfs"]
-	smudge = git-lfs smudge -- %f
-	process = git-lfs filter-process
-	required = true
-	clean = git-lfs clean -- %f
+  smudge = git-lfs smudge -- %f
+  process = git-lfs filter-process
+  required = true
+  clean = git-lfs clean -- %f
 [difftool "omnidiff"]
-	cmd = omnidiff \"$LOCAL\" \"$REMOTE\"
+  cmd = omnidiff \"$LOCAL\" \"$REMOTE\"
 [difftool]
-	prompt = false
+  prompt = false
