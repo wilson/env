@@ -22,8 +22,8 @@ _zshenv_xdg() {
   # (:h is "head," drops the trailing "share" and gives us typically ~/.local)
   typeset -gx XDG_LOCAL_HOME="${XDG_DATA_HOME:h}"
   # The following are defaults, but ensure everything is set on platforms that happen to be spotty in XDG support.
-  typeset -gx XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}"
-  typeset -gx XDG_STATE_HOME="${XDG_STATE_HOME:-${XDG_LOCAL_HOME}/state}"
+  typeset -gx XDG_CACHE_HOME="${${XDG_CACHE_HOME:-${HOME}/.cache}%/}"
+  typeset -gx XDG_STATE_HOME="${${XDG_STATE_HOME:-${XDG_LOCAL_HOME}/state}%/}"
   # (Deliberately not setting XDG_RUNTIME_DIR, can't guarantee it has
   # the mandatory properties on systems that do not set it themselves.)
 
@@ -90,13 +90,58 @@ _zshenv_macos() {
   fi
 }
 
+_zshenv_msys2() {
+  emulate -L zsh
+  setopt err_return no_unset pipe_fail
+
+  [[ "${OSTYPE:-}" == msys* ]] || return 0
+
+  # Because GLOBAL_RCS is unset above, MSYS2's /etc/zprofile -> /etc/profile never runs.
+  # Source /etc/msystem directly to populate MSYSTEM_PREFIX and toolchain metadata without
+  # /etc/profile's login-only side effects (cd "$HOME", slow /etc/profile.d forks, etc.).
+  if [[ -z "${MSYSTEM_PREFIX:-}" && -r /etc/msystem ]]; then
+    emulate sh -c '. /etc/msystem; true'
+  fi
+
+  # Prepend MSYS2 subsystem and POSIX userland bin dirs if not already on PATH,
+  # preserving priority order without disturbing an active venv or mise PATH in subshells.
+  local -a msys_dirs=()
+  if [[ -n "${MSYSTEM_PREFIX:-}" && "${MSYSTEM_PREFIX}" != "/usr" && -d "${MSYSTEM_PREFIX}/bin" ]]; then
+    msys_dirs+=("${MSYSTEM_PREFIX}/bin")
+  fi
+  msys_dirs+=(/usr/local/bin /usr/bin /bin)
+
+  local dir
+  for dir in "${(@Oa)msys_dirs}"; do
+    if [[ -d "${dir}" ]] && (( ! ${path[(Ie)${dir}]} )); then
+      path=("${dir}" $path)
+    fi
+  done
+
+  # MSYS2 auto-converts HOME and PATH from Windows env vars, but not XDG_* / ZDOTDIR.
+  # Normalize incoming drive-letter paths (e.g. C:\Users\...) to POSIX form once at shell
+  # entry so :h modifiers and colon-delimited PATH/MANPATH entries don't split on "C:";
+  # msys-2.0.dll translates them back automatically when spawning native Win32 children.
+  if [[ -x /usr/bin/cygpath ]]; then
+    local var val posix_val
+    for var in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME ZDOTDIR; do
+      val="${(P)var:-}"
+      if [[ "${val}" == [A-Za-z]:[\\/]* ]]; then
+        posix_val="$(/usr/bin/cygpath -u -- "${val}")"
+        typeset -gx "${var}=${posix_val}"
+      fi
+    done
+  fi
+}
+
 _zshenv_init() {
   emulate -L zsh
   setopt err_return no_unset pipe_fail
 
-  _zshenv_xdg
   _zshenv_core
   _zshenv_macos
+  _zshenv_msys2
+  _zshenv_xdg
 
   # Initialize all language support.
   if [[ -f "${ZDOTDIR}/.devtools.zsh" ]]; then
@@ -125,5 +170,5 @@ _zshenv_init() {
 {
   _zshenv_init
 } always {
-  unfunction _zshenv_xdg _zshenv_core _zshenv_macos _zshenv_init 2>/dev/null
+  unfunction _zshenv_xdg _zshenv_core _zshenv_macos _zshenv_msys2 _zshenv_init 2>/dev/null
 }
