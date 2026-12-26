@@ -5,7 +5,7 @@ jq = "latest"
 node = { version = "lts", os = ["linux", "macos", "windows"] }
 opentofu = "latest"
 ripgrep = "latest"
-ruby = { version = "latest", os = ["linux", "macos", "windows"] }
+ruby = { version = "latest", os = ["linux", "macos"] }
 ruff = "latest"
 shellcheck = "latest"
 tree-sitter = "latest"

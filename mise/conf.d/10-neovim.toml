@@ -20,6 +20,6 @@ tombi = { version = "latest", os = ["linux", "macos", "windows"] }
 # Python-backed linters (installed into isolated environments via uv)
 "pypi:mypy" = "latest"
 
-# Ruby-backed LSP server and linter (installed into isolated GEM_HOMEs)
-"gem:ruby-lsp" = "latest"
-"gem:rubocop" = "latest"
+# Ruby-backed LSP server and linter (installed into isolated GEM_HOMEs; Ruby skipped on Windows)
+"gem:ruby-lsp" = { version = "latest", os = ["linux", "macos", "freebsd"] }
+"gem:rubocop" = { version = "latest", os = ["linux", "macos", "freebsd"] }
