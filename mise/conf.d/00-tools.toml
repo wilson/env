@@ -13,5 +13,7 @@ ty = "latest"
 uv = "latest"
 zig = "latest"
 
-[hooks]
-postinstall = "${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}/sync-manpages.sh"
+# Sync loose man pages on Unix; native Windows mise runs hooks via cmd.exe (no man(1)).
+[hooks.postinstall]
+run = "${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}/sync-manpages.sh"
+run_windows = "exit 0"
