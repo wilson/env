@@ -27,13 +27,16 @@ _zshrc_completions() {
     done
   else
     # Fallback to common system locations if Homebrew isn't available
-    # TODO - Validate on latest FreeBSD and Windows MSYS2
+    # TODO - Validate on latest FreeBSD
     local -a system_completions=(
       "/usr/local/share/zsh-completions"
       "/usr/local/share/zsh/site-functions"
       "/usr/share/zsh/site-functions"
       "/usr/share/zsh/vendor-completions"
     )
+    if [[ -n "${MSYSTEM_PREFIX:-}" && "${MSYSTEM_PREFIX}" != "/usr" ]]; then
+      system_completions=("${MSYSTEM_PREFIX}/share/zsh/site-functions" $system_completions)
+    fi
 
     for dir in "${system_completions[@]}"; do
       if [[ -d "${dir}" ]]; then

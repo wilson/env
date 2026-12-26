@@ -65,6 +65,8 @@ function init.setup_vim_options()
   vim.opt.backup = false              -- Don't create backup files
   vim.opt.writebackup = false         -- Don't create writebackup files
   vim.opt.swapfile = false            -- Don't create swap files
+  vim.opt.fileformat = "unix"         -- Default new/empty buffers to LF even on Windows
+  vim.opt.fileformats = { "unix", "dos" } -- Prefer LF on detection while still reading existing CRLF cleanly
   vim.opt.hlsearch = true             -- Highlight search results
   vim.opt.incsearch = true            -- Incrementally highlight search
   vim.opt.showmatch = true            -- Show matching brackets

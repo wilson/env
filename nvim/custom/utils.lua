@@ -202,8 +202,9 @@ function M.get_system_font_dirs()
       "/usr/share/fonts/"
     }
   elseif vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then
-    -- Windows
+    -- Windows (per-user fonts first, then system fonts)
     return {
+      vim.fn.expand("$LOCALAPPDATA/Microsoft/Windows/Fonts/"),
       vim.fn.expand("$WINDIR/Fonts/")
     }
   else

@@ -44,7 +44,8 @@ _cache_comp() {
   for native_git_comp in \
     "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/functions/_git" \
     "/usr/local/share/zsh/functions/_git" \
-    "/usr/share/zsh/${ZSH_VERSION}/functions/_git"; do
+    "/usr/share/zsh/${ZSH_VERSION}/functions/_git" \
+    "/usr/share/zsh/functions/Completion/Unix/_git"; do
     if [[ -f "${native_git_comp}" ]]; then
       command ln -sfn "${native_git_comp}" "${compdir_local}/_git"
       echo "Linked native zsh _git completion (${native_git_comp})."

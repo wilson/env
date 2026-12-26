@@ -94,7 +94,9 @@ _zshenv_msys2() {
   emulate -L zsh
   setopt err_return no_unset pipe_fail
 
-  [[ "${OSTYPE:-}" == msys* ]] || return 0
+  # MSYS2's zsh reports OSTYPE=cygwin (matching its Cygwin-derived runtime),
+  # so also require MSYSTEM or /etc/msystem to distinguish MSYS2 from vanilla Cygwin.
+  [[ "${OSTYPE:-}" == (msys*|cygwin*) && ( -n "${MSYSTEM:-}" || -r /etc/msystem ) ]] || return 0
 
   # Because GLOBAL_RCS is unset above, MSYS2's /etc/zprofile -> /etc/profile never runs.
   # Source /etc/msystem directly to populate MSYSTEM_PREFIX and toolchain metadata without
@@ -105,11 +107,17 @@ _zshenv_msys2() {
 
   # Prepend MSYS2 subsystem and POSIX userland bin dirs if not already on PATH,
   # preserving priority order without disturbing an active venv or mise PATH in subshells.
+  # Skip /bin when it is a mount alias of /usr/bin (standard MSYS2) so Win32 tools like
+  # mise that deduplicate duplicate Windows directories don't drop /bin and cause subshells
+  # to re-prepend it ahead of ${MSYSTEM_PREFIX}/bin and mise tool paths.
   local -a msys_dirs=()
   if [[ -n "${MSYSTEM_PREFIX:-}" && "${MSYSTEM_PREFIX}" != "/usr" && -d "${MSYSTEM_PREFIX}/bin" ]]; then
     msys_dirs+=("${MSYSTEM_PREFIX}/bin")
   fi
-  msys_dirs+=(/usr/local/bin /usr/bin /bin)
+  msys_dirs+=(/usr/local/bin /usr/bin)
+  if [[ -d /bin && ! /bin -ef /usr/bin ]]; then
+    msys_dirs+=(/bin)
+  fi
 
   local dir
   for dir in "${(@Oa)msys_dirs}"; do
@@ -118,19 +126,53 @@ _zshenv_msys2() {
     fi
   done
 
+  # Restore SHELL parity with /etc/profile (Windows doesn't set SHELL natively).
+  if [[ -z "${SHELL:-}" && -x /usr/bin/zsh ]]; then
+    typeset -gx SHELL="/usr/bin/zsh"
+  fi
+
+  # Prefer the MSYS2 subsystem's UNIX compiler over MSVC cl.exe for native Windows
+  # tools (e.g. mise's tree-sitter CLI / Rust cc crate) when CC/CXX are unset.
+  if [[ -n "${MSYSTEM_PREFIX:-}" && "${MSYSTEM_PREFIX}" != "/usr" ]]; then
+    if [[ -z "${CC:-}" ]]; then
+      if [[ -x "${MSYSTEM_PREFIX}/bin/gcc" ]]; then
+        typeset -gx CC="gcc"
+      elif [[ -x "${MSYSTEM_PREFIX}/bin/clang" ]]; then
+        typeset -gx CC="clang"
+      fi
+    fi
+    if [[ -z "${CXX:-}" ]]; then
+      if [[ -x "${MSYSTEM_PREFIX}/bin/g++" ]]; then
+        typeset -gx CXX="g++"
+      elif [[ -x "${MSYSTEM_PREFIX}/bin/clang++" ]]; then
+        typeset -gx CXX="clang++"
+      fi
+    fi
+  fi
+
   # MSYS2 auto-converts HOME and PATH from Windows env vars, but not XDG_* / ZDOTDIR.
   # Normalize incoming drive-letter paths (e.g. C:\Users\...) to POSIX form once at shell
   # entry so :h modifiers and colon-delimited PATH/MANPATH entries don't split on "C:";
   # msys-2.0.dll translates them back automatically when spawning native Win32 children.
   if [[ -x /usr/bin/cygpath ]]; then
-    local var val posix_val
+    local -a win_vars=() win_vals=() posix_vals=()
+    local var val
     for var in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME ZDOTDIR; do
       val="${(P)var:-}"
       if [[ "${val}" == [A-Za-z]:[\\/]* ]]; then
-        posix_val="$(/usr/bin/cygpath -u -- "${val}")"
-        typeset -gx "${var}=${posix_val}"
+        win_vars+=("${var}")
+        win_vals+=("${val}")
       fi
     done
+    if (( ${#win_vars} > 0 )); then
+      posix_vals=("${(@f)$(/usr/bin/cygpath -u -f - <<< "${(F)win_vals}")}")
+      if (( ${#posix_vals} == ${#win_vars} )); then
+        local i
+        for (( i = 1; i <= ${#win_vars}; i++ )); do
+          typeset -gx "${win_vars[i]}=${posix_vals[i]}"
+        done
+      fi
+    fi
   fi
 }
 

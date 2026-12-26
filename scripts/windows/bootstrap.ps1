@@ -112,24 +112,72 @@ function Ensure-ScoopApp([string]$Spec) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to install Scoop app '$Spec'." }
 }
 
+function Invoke-Msys2Bash([string]$MsysBash, [string]$Command) {
+    $hadMsystem  = Test-Path Env:MSYSTEM
+    $prevMsystem = if ($hadMsystem) { $env:MSYSTEM } else { $null }
+    $hadChere    = Test-Path Env:CHERE_INVOKING
+    $prevChere   = if ($hadChere) { $env:CHERE_INVOKING } else { $null }
+    try {
+        $env:MSYSTEM = 'UCRT64'
+        $env:CHERE_INVOKING = '1'
+        & $MsysBash -lc $Command
+    } finally {
+        if ($hadMsystem) { $env:MSYSTEM = $prevMsystem } else { Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue }
+        if ($hadChere)   { $env:CHERE_INVOKING = $prevChere } else { Remove-Item Env:CHERE_INVOKING -ErrorAction SilentlyContinue }
+    }
+}
+
 function Ensure-Msys2Packages {
-    $msysBash = Join-Path (Get-ScoopRoot) 'apps\msys2\current\usr\bin\bash.exe'
+    $msysRoot   = Join-Path (Get-ScoopRoot) 'apps\msys2\current'
+    $msysBash   = Join-Path $msysRoot 'usr\bin\bash.exe'
+    $msysPacman = Join-Path $msysRoot 'usr\bin\pacman.exe'
     $pkgs = @('zsh', 'make', 'rsync', 'curl', 'mingw-w64-ucrt-x86_64-gcc')
 
-    if ($DryRun) {
-        Write-Dry "Would install MSYS2 UCRT64 packages via pacman: $($pkgs -join ' ')"
-        return
-    }
-    if (-not (Test-Path $msysBash)) {
-        throw "Expected MSYS2 bash at $msysBash after Scoop install."
+    if (-not (Test-Path $msysBash) -or -not (Test-Path $msysPacman)) {
+        if ($DryRun) {
+            Write-Dry "Would upgrade MSYS2 and install UCRT64 packages via pacman: $($pkgs -join ' ')"
+            return
+        }
+        throw "Expected MSYS2 bash and pacman under $msysRoot after Scoop install."
     }
 
-    Write-Info "Installing MSYS2 UCRT64 packages: $($pkgs -join ' ')"
-    $env:MSYSTEM = 'UCRT64'
-    $env:CHERE_INVOKING = '1'
-    $pkgList = $pkgs -join ' '
-    $pacmanCmd = "if [ ! -f /etc/pacman.d/gnupg/pubring.gpg ] && [ ! -f /etc/pacman.d/gnupg/pubring.kbx ]; then pacman-key --init && pacman-key --populate msys2; fi && pacman -Sy --needed --noconfirm $pkgList"
-    & $msysBash -lc $pacmanCmd
+    # Check installed packages before syncing so re-runs are fast, offline-safe no-ops
+    # and never trigger partial upgrades (`pacman -Sy <pkg>` breaks version-pinned deps).
+    $missingRaw = @(& $msysPacman -T @pkgs | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+    if ($LASTEXITCODE -eq 0) {
+        return
+    }
+    if ($LASTEXITCODE -ne 127) {
+        throw "MSYS2 pacman package check failed (exit code $LASTEXITCODE)."
+    }
+
+    $missing = @($pkgs | Where-Object { $_ -in $missingRaw })
+    if ($missing.Count -eq 0) {
+        throw "MSYS2 pacman reported unexpected missing packages: $($missingRaw -join ', ')"
+    }
+
+    if ($DryRun) {
+        Write-Dry "Would upgrade MSYS2 and install missing UCRT64 packages via pacman: $($missing -join ' ')"
+        return
+    }
+
+    $keyringGpg = Join-Path $msysRoot 'etc\pacman.d\gnupg\pubring.gpg'
+    $keyringKbx = Join-Path $msysRoot 'etc\pacman.d\gnupg\pubring.kbx'
+    if (-not (Test-Path $keyringGpg) -and -not (Test-Path $keyringKbx)) {
+        Write-Info "Initializing MSYS2 pacman keyring"
+        Invoke-Msys2Bash $msysBash 'pacman-key --init && pacman-key --populate msys2 && (gpgconf --kill all >/dev/null 2>&1 || true)'
+        if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman keyring initialization failed." }
+    }
+
+    # Full two-pass upgrade avoids partial-upgrade dependency breaks (e.g. gcc vs cc-libs)
+    # and handles MSYS2 core runtime updates that require starting a fresh MSYS2 process.
+    Write-Info "Synchronizing and upgrading MSYS2 packages"
+    Invoke-Msys2Bash $msysBash 'pacman -Syu --noconfirm'
+    if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman system upgrade failed." }
+
+    Write-Info "Installing missing MSYS2 UCRT64 packages: $($missing -join ' ')"
+    $missingList = $missing -join ' '
+    Invoke-Msys2Bash $msysBash "pacman -Su --needed --noconfirm $missingList"
     if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman install failed." }
 }
 

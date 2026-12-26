@@ -40,9 +40,10 @@ local close_tab = {
   action = wezterm.action_callback(function(window, pane)
     local process = pane:get_foreground_process_name()
     local basename = process and process:match('([^/\\]+)$')
+    local normalized = basename and basename:lower():gsub('%.exe$', '')
 
     -- This explicitly does not detect nvimdiff / nvimdiff2 at the moment
-    if basename == 'vim' or basename == 'nvim' then
+    if normalized == 'vim' or normalized == 'nvim' then
       -- Just :bd, so we can't close unmodified buffers by accident
       pane:send_text('\x1b:bd\r')
     else
@@ -180,6 +181,8 @@ local export_scrollback = {
 
 local move_tab_left = wezterm.action.MoveTabRelative(-1)
 local move_tab_right = wezterm.action.MoveTabRelative(1)
+local prev_tab = wezterm.action.ActivateTabRelative(-1)
+local next_tab = wezterm.action.ActivateTabRelative(1)
 
 config.keys = {
   -- Basic tab management
@@ -197,17 +200,21 @@ config.keys = {
   -- Export entire scrollback buffer to a file (defaulting to a private mktemp dir) and open in $VISUAL/$EDITOR.
   export_scrollback,
 
-  -- Move active tab left/right: Cmd-[ / Cmd-] on macOS, Ctrl-Shift-{ / Ctrl-Shift-} elsewhere.
-  -- Punctuation is not shift-normalized by WezTerm, so mirror its default key permutation
-  -- across shifted/unshifted representations for X11/Wayland/macOS/Windows consistency.
-  -- NB: This is not overwriting how 'SUPER|SHIFT + [' aka 'SUPER + {' et al work on macOS.
-  -- Those continue to switch tabs, instead of moving them.
+  -- Switch active tab left/right on non-macOS with Ctrl-Shift-{ / Ctrl-Shift-},
+  -- mirroring macOS WezTerm's default Cmd-{ / Cmd-} (SUPER+SHIFT+[ / SUPER+{ / SUPER+SHIFT+{).
+  -- Punctuation is not shift-normalized by WezTerm, so bind all three representations
+  -- (Windows emits CTRL|SHIFT + '{'/'}', while other backends emit CTRL|SHIFT + '['/']' or CTRL + '{'/'}').
+  { key = '[', mods = 'CTRL|SHIFT', action = prev_tab },
+  { key = ']', mods = 'CTRL|SHIFT', action = next_tab },
+  { key = '{', mods = 'CTRL',       action = prev_tab },
+  { key = '}', mods = 'CTRL',       action = next_tab },
+  { key = '{', mods = 'CTRL|SHIFT', action = prev_tab },
+  { key = '}', mods = 'CTRL|SHIFT', action = next_tab },
+
+  -- Move active tab left/right: Cmd-[ / Cmd-] on macOS (non-macOS uses WezTerm's
+  -- built-in Ctrl-Shift-PageUp / Ctrl-Shift-PageDown since Ctrl-[ is ESC and Ctrl-] is Vim's tag jump).
   { key = '[', mods = 'SUPER', action = move_tab_left },
   { key = ']', mods = 'SUPER', action = move_tab_right },
-  { key = '[', mods = 'CTRL|SHIFT', action = move_tab_left },
-  { key = ']', mods = 'CTRL|SHIFT', action = move_tab_right },
-  { key = '{', mods = 'CTRL', action = move_tab_left },
-  { key = '}', mods = 'CTRL', action = move_tab_right },
 }
 
 return config

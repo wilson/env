@@ -188,7 +188,7 @@ local function setup_cmp()
 end
 
 -- Configure tree-sitter-manager.nvim
-local function setup_treesitter_manager(languages_config)
+local function setup_treesitter_manager(languages_config, is_headless)
   local tsm = _G.require_and_setup("tree-sitter-manager", false)
   if not tsm then
     return
@@ -202,13 +202,35 @@ local function setup_treesitter_manager(languages_config)
     vim.deepcopy(bundled_parsers),
     vim.tbl_values(languages_config.treesitter_disabled_filetypes or {})
   )
-  -- Only attempt parser builds when tree-sitter CLI is installed on $PATH
+  -- On Windows under MSYS2, point native tree-sitter CLI at the subsystem compiler
+  -- so parser builds don't look for MSVC cl.exe when launched outside zsh.
+  if vim.fn.has("win32") == 1 and vim.env.MSYSTEM then
+    if not vim.env.CC then
+      if vim.fn.executable("gcc") == 1 then
+        vim.env.CC = "gcc"
+      elseif vim.fn.executable("clang") == 1 then
+        vim.env.CC = "clang"
+      end
+    end
+    if not vim.env.CXX then
+      if vim.fn.executable("g++") == 1 then
+        vim.env.CXX = "g++"
+      elseif vim.fn.executable("clang++") == 1 then
+        vim.env.CXX = "clang++"
+      end
+    end
+  end
+
+  -- Only attempt background parser builds in interactive UI sessions when tree-sitter CLI
+  -- is on $PATH; headless runs (e.g. install.sh vim.pack updates) would otherwise spawn
+  -- async builds and abort them mid-flight on :qa!, racing with explicit :TSInstallSync.
   local has_ts_cli = vim.fn.executable("tree-sitter") == 1
+  local allow_async_install = has_ts_cli and not is_headless
   tsm.setup({
     assume_installed = bundled_parsers,
     noauto_install = noauto_install,
-    ensure_installed = has_ts_cli and (languages_config.treesitter_parsers or {}) or {},
-    auto_install = has_ts_cli,
+    ensure_installed = allow_async_install and (languages_config.treesitter_parsers or {}) or {},
+    auto_install = allow_async_install,
     -- Managed natively via vim.treesitter.start()/stop() for GUIMode/TerminalMode
     highlight = false,
     nerdfont = false,
@@ -322,13 +344,14 @@ function M.setup()
 
   ensure_pack_site_on_packpath()
 
-  local confirm = not (utils and utils.is_headless())
+  local is_headless = utils and utils.is_headless() or false
+  local confirm = not is_headless
   vim.pack.add(EAGER_PLUGINS, { confirm = confirm })
   vim.pack.add(LAZY_PLUGINS, { confirm = confirm, load = function() end })
 
   setup_lsp(languages_config)
   setup_cmp()
-  setup_treesitter_manager(languages_config)
+  setup_treesitter_manager(languages_config, is_headless)
   setup_mini_ai()
   setup_lint(languages_config)
 

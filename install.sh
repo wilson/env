@@ -182,6 +182,32 @@ prepend_mise_shims() {
   fi
 }
 
+configure_msys2_toolchain() {
+  if [ "${PLATFORM}" != "MSYS2" ]; then
+    return 0
+  fi
+  # Native Windows tools (e.g. mise's tree-sitter CLI) default to MSVC cl.exe
+  # unless CC/CXX point at the MSYS2 subsystem's UNIX compiler.
+  if [ -z "${CC:-}" ]; then
+    if command -v gcc >/dev/null 2>&1; then
+      CC="gcc"
+      export CC
+    elif command -v clang >/dev/null 2>&1; then
+      CC="clang"
+      export CC
+    fi
+  fi
+  if [ -z "${CXX:-}" ]; then
+    if command -v g++ >/dev/null 2>&1; then
+      CXX="g++"
+      export CXX
+    elif command -v clang++ >/dev/null 2>&1; then
+      CXX="clang++"
+      export CXX
+    fi
+  fi
+}
+
 # Safely link src -> dst without silently nesting symlinks inside an existing real directory.
 link_target() {
   _src="${1}"
@@ -377,7 +403,15 @@ ${_formula}
       ;;
 
     MSYS2)
-      warn "MSYS2 package installation is not automated; ensure git, zsh, neovim, curl, make, and mise are installed."
+      _missing_msys=""
+      for _tool in git zsh nvim curl make rsync mise cc; do
+        if ! command -v "${_tool}" >/dev/null 2>&1; then
+          _missing_msys="${_missing_msys} ${_tool}"
+        fi
+      done
+      if [ -n "${_missing_msys}" ]; then
+        warn "Missing Windows/MSYS2 base tools:${_missing_msys} (run scripts/windows/bootstrap.ps1 from PowerShell)."
+      fi
       ;;
 
     *)
@@ -432,12 +466,29 @@ install_fonts() {
         return 0
       fi
       ;;
+    MSYS2)
+      _win_font_helper="${DOTFILES_DIR}/scripts/windows/install-fonts.ps1"
+      if ! command -v powershell.exe >/dev/null 2>&1 || [ ! -f "${_win_font_helper}" ]; then
+        warn "Windows font helper unavailable; skipping IBM Plex Mono font installation."
+        return 0
+      fi
+      _win_font_helper_path="$(cygpath -w -- "${_win_font_helper}")"
+      if powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+          -File "${_win_font_helper_path}" -Check >/dev/null 2>&1; then
+        return 0
+      fi
+      if [ -n "${LOCALAPPDATA:-}" ] && command -v cygpath >/dev/null 2>&1; then
+        _font_dir="$(cygpath -u -- "${LOCALAPPDATA}")/Microsoft/Windows/Fonts"
+      else
+        _font_dir="${HOME}/AppData/Local/Microsoft/Windows/Fonts"
+      fi
+      ;;
     *)
       return 0
       ;;
   esac
 
-  if ! command -v unzip >/dev/null 2>&1; then
+  if [ "${PLATFORM}" != "MSYS2" ] && ! command -v unzip >/dev/null 2>&1; then
     warn "unzip not found; cannot extract IBM Plex Mono archive."
     return 0
   fi
@@ -461,6 +512,17 @@ install_fonts() {
   if ! download_file "${_plex_url}" "${_archive}"; then
     rm -rf "${_tmp_dir}"
     return 1
+  fi
+
+  if [ "${PLATFORM}" = "MSYS2" ]; then
+    _win_archive="$(cygpath -w -- "${_archive}")"
+    if ! powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+        -File "${_win_font_helper_path}" -ArchivePath "${_win_archive}"; then
+      rm -rf "${_tmp_dir}"
+      return 1
+    fi
+    rm -rf "${_tmp_dir}"
+    return 0
   fi
 
   mkdir -p "${_font_dir}"
@@ -661,6 +723,7 @@ report_platform_scripts() {
 main() {
   detect_platform
   prepend_mise_shims
+  configure_msys2_toolchain
 
   if should_run links;    then link_dotfiles;       fi
   if should_run packages; then install_os_packages; fi
