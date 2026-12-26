@@ -128,7 +128,8 @@ function Ensure-Msys2Packages {
     $env:MSYSTEM = 'UCRT64'
     $env:CHERE_INVOKING = '1'
     $pkgList = $pkgs -join ' '
-    & $msysBash -lc "pacman -Sy --needed --noconfirm $pkgList"
+    $pacmanCmd = "if [ ! -f /etc/pacman.d/gnupg/pubring.gpg ] && [ ! -f /etc/pacman.d/gnupg/pubring.kbx ]; then pacman-key --init && pacman-key --populate msys2; fi && pacman -Sy --needed --noconfirm $pkgList"
+    & $msysBash -lc $pacmanCmd
     if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman install failed." }
 }
 
