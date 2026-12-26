@@ -62,7 +62,15 @@ function Ensure-Scoop {
         return
     }
     Write-Info "Installing Scoop"
-    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+    $currentPolicy = Get-ExecutionPolicy -Scope CurrentUser
+    if ($currentPolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
+        # PowerShell emits a non-terminating error when Process scope (-ExecutionPolicy Bypass)
+        # overrides CurrentUser even though CurrentUser was updated; verify the result directly.
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue
+        if ((Get-ExecutionPolicy -Scope CurrentUser) -ne 'RemoteSigned') {
+            throw "Failed to set CurrentUser execution policy to RemoteSigned."
+        }
+    }
     Invoke-RestMethod -Uri 'https://get.scoop.sh' | Invoke-Expression
 
     $shims = Join-Path (Get-ScoopRoot) 'shims'
