@@ -133,8 +133,9 @@ function Ensure-Msys2Packages {
 }
 
 # 1. Check Developer Mode (required for unprivileged NTFS symlinks in install.sh)
+Write-Info "Checking Windows Developer Mode"
 if (-not (Test-DeveloperMode)) {
-    Write-Warn "Windows Developer Mode is disabled. Enable Settings -> System -> For developers -> Developer Mode so MSYS2 'ln -s' creates native NTFS symlinks without elevation."
+    Write-Warn "Windows Developer Mode is disabled. Enable Settings -> System -> For developers -> Developer Mode so MSYS2 'ln -s' and Scoop can create native NTFS symlinks without elevation."
 }
 
 # 2. Unify HOME, XDG dirs, and MSYS2 settings across native Windows apps and MSYS2 shells
@@ -154,7 +155,7 @@ Ensure-ScoopApp 'git'
 Ensure-ScoopBucket 'extras'
 Ensure-ScoopBucket 'versions'
 
-foreach ($app in @('msys2', 'neovim', 'extras/neovide', 'extras/mise', 'versions/wezterm-nightly')) {
+foreach ($app in @('msys2', 'neovim', 'extras/neovide', 'mise', 'versions/wezterm-nightly')) {
     Ensure-ScoopApp $app
 }
 
