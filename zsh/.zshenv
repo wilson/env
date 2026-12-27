@@ -101,7 +101,11 @@ _zshenv_msys2() {
   # Because GLOBAL_RCS is unset above, MSYS2's /etc/zprofile -> /etc/profile never runs.
   # Source /etc/msystem directly to populate MSYSTEM_PREFIX and toolchain metadata without
   # /etc/profile's login-only side effects (cd "$HOME", slow /etc/profile.d forks, etc.).
-  if [[ -z "${MSYSTEM_PREFIX:-}" && -r /etc/msystem ]]; then
+  # Also re-source if a native Win32 parent round-tripped MSYSTEM_PREFIX to a drive path
+  # or if a subshell switched MSYSTEM (e.g. UCRT64 -> CLANG64).
+  local expected_prefix="/${(L)MSYSTEM:-msys}"
+  [[ "${expected_prefix}" == "/msys" ]] && expected_prefix="/usr"
+  if [[ "${MSYSTEM_PREFIX:-}" != "${expected_prefix}" && -r /etc/msystem ]]; then
     emulate sh -c '. /etc/msystem; true'
   fi
 
@@ -126,9 +130,12 @@ _zshenv_msys2() {
     fi
   done
 
-  # Restore SHELL parity with /etc/profile (Windows doesn't set SHELL natively).
-  if [[ -z "${SHELL:-}" && -x /usr/bin/zsh ]]; then
-    typeset -gx SHELL="/usr/bin/zsh"
+  # Restore SHELL parity with /etc/profile (Windows doesn't set SHELL natively, and
+  # native Win32 parents can round-trip it back with a drive path or .exe suffix).
+  if [[ -z "${SHELL:-}" || "${SHELL}" == [A-Za-z]:[\\/]* ]]; then
+    [[ -x /usr/bin/zsh ]] && typeset -gx SHELL="/usr/bin/zsh"
+  elif [[ "${SHELL}" == *.exe ]]; then
+    typeset -gx SHELL="${SHELL%.exe}"
   fi
 
   # Prefer the MSYS2 subsystem's UNIX compiler over MSVC cl.exe for native Windows
@@ -154,24 +161,28 @@ _zshenv_msys2() {
   # Normalize incoming drive-letter paths (e.g. C:\Users\...) to POSIX form once at shell
   # entry so :h modifiers and colon-delimited PATH/MANPATH entries don't split on "C:";
   # msys-2.0.dll translates them back automatically when spawning native Win32 children.
-  if [[ -x /usr/bin/cygpath ]]; then
-    local -a win_vars=() win_vals=() posix_vals=()
-    local var val
-    for var in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME ZDOTDIR; do
-      val="${(P)var:-}"
-      if [[ "${val}" == [A-Za-z]:[\\/]* ]]; then
-        win_vars+=("${var}")
-        win_vals+=("${val}")
+  local -a cyg_vars=() cyg_vals=() posix_vals=()
+  local var val drive
+  for var in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME ZDOTDIR; do
+    val="${(P)var:-}"
+    if [[ "${val}" == [A-Za-z]:[\\/]* ]]; then
+      drive="${(L)val[1]}"
+      if [[ -d "/${drive}" ]]; then
+        # Fast path for standard MSYS2 /<drive> mounts (avoids forking cygpath)
+        typeset -gx "${var}=/${drive}${val[3,-1]//\\//}"
+      else
+        cyg_vars+=("${var}")
+        cyg_vals+=("${val}")
       fi
-    done
-    if (( ${#win_vars} > 0 )); then
-      posix_vals=("${(@f)$(/usr/bin/cygpath -u -f - <<< "${(F)win_vals}")}")
-      if (( ${#posix_vals} == ${#win_vars} )); then
-        local i
-        for (( i = 1; i <= ${#win_vars}; i++ )); do
-          typeset -gx "${win_vars[i]}=${posix_vals[i]}"
-        done
-      fi
+    fi
+  done
+  if (( ${#cyg_vars} > 0 )) && [[ -x /usr/bin/cygpath ]]; then
+    posix_vals=("${(@f)$(/usr/bin/cygpath -u -f - <<< "${(F)cyg_vals}")}")
+    if (( ${#posix_vals} == ${#cyg_vars} )); then
+      local i
+      for (( i = 1; i <= ${#cyg_vars}; i++ )); do
+        typeset -gx "${cyg_vars[i]}=${posix_vals[i]}"
+      done
     fi
   fi
 }

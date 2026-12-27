@@ -269,6 +269,21 @@ link_dotfiles() {
       zsh)
         link_target "${_pkg}/.zshenv" "${HOME}/.zshenv"
         ;;
+      neovide)
+        # Native Windows Neovide reads %APPDATA%\neovide\config.toml, ignoring $XDG_CONFIG_HOME.
+        # Link config.windows.toml (12pt for 96 DPI vs macOS 72 DPI) directly as config.toml.
+        if [ "${PLATFORM}" = "MSYS2" ] && [ -n "${APPDATA:-}" ]; then
+          _win_neovide_dir="$(cygpath -u -- "${APPDATA}")/neovide"
+          if [ -L "${_win_neovide_dir}" ]; then
+            if [ "${DRY_RUN}" -eq 1 ]; then
+              dry "Would replace directory symlink ${_win_neovide_dir} with file symlink to config.windows.toml"
+            else
+              rm "${_win_neovide_dir}"
+            fi
+          fi
+          link_target "${_pkg}/config.windows.toml" "${_win_neovide_dir}/config.toml"
+        fi
+        ;;
     esac
   done
 
@@ -404,7 +419,7 @@ ${_formula}
 
     MSYS2)
       _missing_msys=""
-      for _tool in git zsh nvim curl make rsync mise cc; do
+      for _tool in git zsh nvim curl make rsync mise luacheck cc; do
         if ! command -v "${_tool}" >/dev/null 2>&1; then
           _missing_msys="${_missing_msys} ${_tool}"
         fi
@@ -597,20 +612,7 @@ setup_neovim() {
   fi
 
   info "Installing, updating, and pruning Neovim plugins via vim.pack"
-  nvim --headless -c 'lua
-    local inactive = {}
-    for _, plug in ipairs(vim.pack.get(nil, { info = false })) do
-      if not plug.active then
-        inactive[#inactive + 1] = plug.spec.name
-      end
-    end
-    if #inactive > 0 then
-      io.write("Removing inactive Neovim plugins: " .. table.concat(inactive, ", ") .. "\n")
-      io.flush()
-      vim.pack.del(inactive)
-    end
-    vim.pack.update(nil, { force = true })
-  ' -c 'qa!'
+  nvim --headless -c 'lua require("custom.bootstrap").sync_plugins()' -c 'qa!'
   printf '\n'
 
   if command -v rustup >/dev/null 2>&1; then
@@ -625,50 +627,7 @@ setup_neovim() {
 
   if command -v tree-sitter >/dev/null 2>&1; then
     info "Ensuring Tree-sitter parsers and queries are up to date"
-    nvim --headless -c 'lua
-      local ok_langs, langs = pcall(require, "custom.languages")
-      local ok_cfg, cfg = pcall(require, "tree-sitter-manager.config")
-      local ok_util, util = pcall(require, "tree-sitter-manager.util")
-      if not (ok_langs and ok_cfg and ok_util) then
-        return
-      end
-
-      -- Re-point query symlinks that target an older tree-sitter-manager.nvim location
-      local query_dir = cfg.cfg.query_dir
-      if query_dir and vim.uv.fs_stat(query_dir) then
-        local relinked = {}
-        for name, ftype in vim.fs.dir(query_dir) do
-          if ftype == "link" then
-            local qpath = vim.fs.joinpath(query_dir, name)
-            local expected = vim.fs.normalize(vim.fs.joinpath(util.PLUGIN_ROOT, "runtime/queries", name))
-            local target = vim.uv.fs_readlink(qpath)
-            if target and vim.fs.normalize(target) ~= expected and vim.uv.fs_stat(expected) then
-              vim.fs.rm(qpath, { force = true })
-              if vim.uv.fs_symlink(expected, qpath, { dir = true }) then
-                relinked[#relinked + 1] = name
-              end
-            end
-          end
-        end
-        if #relinked > 0 then
-          table.sort(relinked)
-          io.write("Repaired Tree-sitter query symlinks: " .. table.concat(relinked, ", ") .. "\n")
-          io.flush()
-        end
-      end
-
-      local missing = {}
-      for _, parser in ipairs(langs.treesitter_parsers or {}) do
-        if not util.is_installed(parser) then
-          missing[#missing + 1] = parser
-        end
-      end
-      if #missing > 0 then
-        io.write("Installing missing Tree-sitter parsers: " .. table.concat(missing, ", ") .. "\n")
-        io.flush()
-        vim.cmd("TSInstallSync " .. table.concat(missing, " "))
-      end
-    ' -c 'qa!'
+    nvim --headless -c 'lua require("custom.bootstrap").sync_treesitter()' -c 'qa!'
   else
     warn "tree-sitter CLI not found on PATH; skipping non-bundled Tree-sitter parser installation."
   fi

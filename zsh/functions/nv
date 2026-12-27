@@ -1,0 +1,14 @@
+#autoload
+# Launch Neovide detached from the terminal
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+if [[ "${OSTYPE:-}" == darwin* ]]; then
+  command neovide --fork --reuse-instance "$@"
+elif [[ "${OSTYPE:-}" == (msys*|cygwin*) ]]; then
+  # On Windows, Scoop's shim and MSYS2 PTY wait on inherited handles/jobs even with --fork;
+  # background-disown with redirected stdio returns control to zsh immediately.
+  command neovide --no-fork "$@" </dev/null >/dev/null 2>&1 &!
+else
+  command neovide --fork "$@"
+fi

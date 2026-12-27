@@ -11,8 +11,7 @@ _zshrc_aliases() {
   # Use with caution, prefer explicit `sudo -i` sessions
   alias sudo='sudo '
 
-  # Editors
-  alias nv='neovide --fork --reuse-instance'
+  # Editors (see zsh/functions/nv for Neovide)
   alias v="${VISUAL:-nvim}"
 
   # Navigation

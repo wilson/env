@@ -1,5 +1,6 @@
 {
   "default_size": "h14",
+  "windows_size": "h12",
   "macos": [
     "IBM Plex Mono",
     "SF Mono",

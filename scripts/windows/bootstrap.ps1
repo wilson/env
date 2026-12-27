@@ -3,11 +3,11 @@
     One-time Windows bootstrap for this dotfiles repository (Windows PowerShell 5.1+ / PowerShell 7+).
 .DESCRIPTION
     Idempotently installs Scoop and native Windows tools (Git, MSYS2, Neovim, Neovide,
-    Mise, WezTerm nightly), configures unified HOME/XDG/MSYS2 User environment variables,
-    checks Windows Developer Mode (needed for unprivileged NTFS symlinks), and installs
-    core MSYS2 UCRT64 shell/build packages (zsh, make, rsync, curl, gcc).
+    Mise, Luacheck, WezTerm nightly), configures unified HOME/XDG/MSYS2 User environment
+    variables, checks Windows Developer Mode (needed for unprivileged NTFS symlinks), and
+    installs core MSYS2 CLANG64 shell/build packages (zsh, make, rsync, curl, openssh, man-db, clang, tree-sitter, ruby).
 
-    After running this script, open WezTerm (which boots into MSYS2 UCRT64 zsh)
+    After running this script, open WezTerm (which boots into MSYS2 CLANG64 zsh)
     and run ~/.dotfiles/install.sh.
 .PARAMETER DryRun
     Preview planned actions without modifying the system.
@@ -112,13 +112,41 @@ function Ensure-ScoopApp([string]$Spec) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to install Scoop app '$Spec'." }
 }
 
+function Ensure-Msys2Nsswitch {
+    $nsswitch = Join-Path (Get-ScoopRoot) 'apps\msys2\current\etc\nsswitch.conf'
+    if (-not (Test-Path $nsswitch)) {
+        if ($DryRun) {
+            Write-Dry "Would configure MSYS2 /etc/nsswitch.conf (db_home: windows)"
+            return
+        }
+        throw "Expected MSYS2 nsswitch.conf at $nsswitch after Scoop install."
+    }
+
+    $content = [System.IO.File]::ReadAllText($nsswitch)
+    if ($content -match '(?m)^db_home:\s*windows\b') {
+        return
+    }
+    if ($DryRun) {
+        Write-Dry "Would update $nsswitch to set 'db_home: windows' so getpwuid() (OpenSSH, etc.) uses %USERPROFILE%"
+        return
+    }
+
+    Write-Info "Configuring MSYS2 /etc/nsswitch.conf (db_home: windows)"
+    if ($content -match '(?m)^db_home:.*$') {
+        $updated = [regex]::Replace($content, '(?m)^db_home:.*$', 'db_home: windows')
+    } else {
+        $updated = $content.TrimEnd("`r", "`n") + "`ndb_home: windows`n"
+    }
+    [System.IO.File]::WriteAllText($nsswitch, $updated, (New-Object System.Text.UTF8Encoding $false))
+}
+
 function Invoke-Msys2Bash([string]$MsysBash, [string]$Command) {
     $hadMsystem  = Test-Path Env:MSYSTEM
     $prevMsystem = if ($hadMsystem) { $env:MSYSTEM } else { $null }
     $hadChere    = Test-Path Env:CHERE_INVOKING
     $prevChere   = if ($hadChere) { $env:CHERE_INVOKING } else { $null }
     try {
-        $env:MSYSTEM = 'UCRT64'
+        $env:MSYSTEM = 'CLANG64'
         $env:CHERE_INVOKING = '1'
         & $MsysBash -lc $Command
     } finally {
@@ -131,11 +159,11 @@ function Ensure-Msys2Packages {
     $msysRoot   = Join-Path (Get-ScoopRoot) 'apps\msys2\current'
     $msysBash   = Join-Path $msysRoot 'usr\bin\bash.exe'
     $msysPacman = Join-Path $msysRoot 'usr\bin\pacman.exe'
-    $pkgs = @('zsh', 'make', 'rsync', 'curl', 'mingw-w64-ucrt-x86_64-gcc')
+    $pkgs = @('zsh', 'make', 'rsync', 'curl', 'openssh', 'man-db', 'mingw-w64-clang-x86_64-clang', 'mingw-w64-clang-x86_64-tree-sitter', 'mingw-w64-clang-x86_64-ruby')
 
     if (-not (Test-Path $msysBash) -or -not (Test-Path $msysPacman)) {
         if ($DryRun) {
-            Write-Dry "Would upgrade MSYS2 and install UCRT64 packages via pacman: $($pkgs -join ' ')"
+            Write-Dry "Would upgrade MSYS2 and install CLANG64 packages via pacman: $($pkgs -join ' ')"
             return
         }
         throw "Expected MSYS2 bash and pacman under $msysRoot after Scoop install."
@@ -157,7 +185,7 @@ function Ensure-Msys2Packages {
     }
 
     if ($DryRun) {
-        Write-Dry "Would upgrade MSYS2 and install missing UCRT64 packages via pacman: $($missing -join ' ')"
+        Write-Dry "Would upgrade MSYS2 and install missing CLANG64 packages via pacman: $($missing -join ' ')"
         return
     }
 
@@ -175,7 +203,7 @@ function Ensure-Msys2Packages {
     Invoke-Msys2Bash $msysBash 'pacman -Syu --noconfirm'
     if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman system upgrade failed." }
 
-    Write-Info "Installing missing MSYS2 UCRT64 packages: $($missing -join ' ')"
+    Write-Info "Installing missing MSYS2 CLANG64 packages: $($missing -join ' ')"
     $missingList = $missing -join ' '
     Invoke-Msys2Bash $msysBash "pacman -Su --needed --noconfirm $missingList"
     if ($LASTEXITCODE -ne 0) { throw "MSYS2 pacman install failed." }
@@ -204,11 +232,12 @@ Ensure-ScoopApp 'git'
 Ensure-ScoopBucket 'extras'
 Ensure-ScoopBucket 'versions'
 
-foreach ($app in @('msys2', 'neovim', 'extras/neovide', 'mise', 'versions/wezterm-nightly')) {
+foreach ($app in @('msys2', 'neovim', 'extras/neovide', 'mise', 'luacheck', 'versions/wezterm-nightly')) {
     Ensure-ScoopApp $app
 }
 
-# 4. Install POSIX shell and build prerequisites inside MSYS2 UCRT64
+# 4. Align MSYS2 passwd home dir with %USERPROFILE% and install CLANG64 packages
+Ensure-Msys2Nsswitch
 Ensure-Msys2Packages
 
 if ($DryRun) {
@@ -220,6 +249,6 @@ if ($DryRun) {
     Write-Host "Next steps:"
     Write-Host "  1. Ensure Developer Mode is enabled if warned above."
     Write-Host "  2. Clone your dotfiles to $homeDir\.dotfiles (if not already present)."
-    Write-Host "  3. Start MSYS2 UCRT64 (& '$msysShell' -ucrt64 -shell zsh) and run: ~/.dotfiles/install.sh"
-    Write-Host "  4. Launch WezTerm (configured by wezterm.lua to open MSYS2 UCRT64 zsh directly)."
+    Write-Host "  3. Start MSYS2 CLANG64 (& '$msysShell' -clang64 -shell zsh) and run: ~/.dotfiles/install.sh"
+    Write-Host "  4. Launch WezTerm (configured by wezterm.lua to open MSYS2 CLANG64 zsh directly)."
 }

@@ -4,7 +4,7 @@ Cross-platform "dotfiles", currently supports:
 - FreeBSD
 - macOS
 - Linux
-- Windows (MSYS2)
+- Windows (MSYS2) — see [README.Windows.md](README.Windows.md)
 
 ## Installation
 

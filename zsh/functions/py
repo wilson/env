@@ -1,14 +1,24 @@
 #autoload
-# Easy access to global Python
+# Easy access to global UV-managed Python
 # This is a function instead of an alias to avoid early expansion
 emulate -L zsh
 setopt err_return no_unset pipe_fail
 
-local latest_python_dir=""
-latest_python_dir="$(find-latest-python)"
+local py_bin=""
+if (( ${+commands[uv]} )); then
+  py_bin="$(command uv python find --managed-python --no-project --no-python-downloads 2>/dev/null || true)"
+  py_bin="${py_bin%$'\r'}"
+  if [[ "${py_bin}" == [A-Za-z]:[\\/]* ]]; then
+    if [[ -d "/${(L)py_bin[1]}" ]]; then
+      py_bin="/${(L)py_bin[1]}${py_bin[3,-1]//\\//}"
+    elif [[ -x /usr/bin/cygpath ]]; then
+      py_bin="$(/usr/bin/cygpath -u -- "${py_bin}")"
+    fi
+  fi
+fi
 
-if [[ -n "${latest_python_dir}" && -x "${latest_python_dir}/bin/python3" ]]; then
-  command "${latest_python_dir}/bin/python3" "$@"
+if [[ -n "${py_bin}" && -x "${py_bin}" ]]; then
+  command "${py_bin}" "$@"
 else
   print -rlu2 -- "No UV Python found" ""
   return 1

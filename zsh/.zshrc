@@ -62,7 +62,15 @@ _zshrc_completions() {
   zstyle ':completion:*:*:*:*:*files' ignored-patterns 'app.json'
   zstyle ':completion:*' completer _complete _ignored _prefix
   autoload -Uz compinit
-  compinit -d "${ZDOTDIR}/.zcompdump"
+  local zcompdump="${ZDOTDIR}/.zcompdump"
+  # Skip compaudit/fpath rescan when .zcompdump is <24h old; zsh-cache-completions
+  # removes .zcompdump* whenever cached completions change.
+  local -a fresh_dump=("${zcompdump}"(Nmh-24))
+  if (( ${#fresh_dump} > 0 )); then
+    compinit -C -d "${zcompdump}"
+  else
+    compinit -d "${zcompdump}"
+  fi
 }
 
 _zshrc_hooks() {
@@ -79,7 +87,10 @@ _zshrc_hooks() {
   fi
 
   # mise (completions are cached separately via zsh-cache-completions)
-  if (( ${+commands[mise]} )); then
+  # Skip eager activation on MSYS2/Windows where spawning two Win32 mise.exe
+  # processes adds ~230 ms to every tab launch; .zshenv already puts MISE_SHIMS_DIR
+  # on PATH so mise-managed tools still resolve on demand.
+  if [[ "${OSTYPE:-}" != (msys*|cygwin*) ]] && (( ${+commands[mise]} )); then
     # Isolate third-party generated activation code from our strict options
     emulate zsh -c 'eval "$("${commands[mise]}" activate zsh)"'
   fi

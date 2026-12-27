@@ -353,6 +353,8 @@ function M.get_preferred_fonts()
   if vim.fn.has("macunix") == 1 then
     platform_fonts = config.macos or {}
   elseif vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then
+    -- Windows uses 96 DPI base vs macOS 72 DPI (~1.33x larger per point)
+    default_size = config.windows_size or default_size
     platform_fonts = config.windows or {}
   else
     platform_fonts = config.universal or {}

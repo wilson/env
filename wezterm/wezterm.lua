@@ -16,6 +16,9 @@ config.scrollback_lines = 15000
 -- Re-enable if I ever start using the remote-muxing features of WezTerm.
 config.mux_enable_ssh_agent = false
 
+-- Allow TUIs that opt in (e.g. Neovim 0.13+, agy) to negotiate Kitty keyboard protocol.
+config.enable_kitty_keyboard = true
+
 -- Lua core lacks a "merge properties with object and return the new object" function.
 local function merge(t1, t2)
   local newobj = {}
@@ -83,12 +86,15 @@ local is_windows = wezterm.target_triple:find('windows') ~= nil
 
 if is_windows then
   local scoop_root = (os.getenv('SCOOP') or (wezterm.home_dir .. '/scoop')):gsub('[/\\]+$', '')
-  local msys2_shell = scoop_root .. '/apps/msys2/current/msys2_shell.cmd'
-  local msys2_ucrt64_zsh = { msys2_shell, '-defterm', '-here', '-no-start', '-ucrt64', '-shell', 'zsh' }
+  -- Invoke zsh via MSYS2's env.exe (which execs zsh directly) instead of msys2_shell.cmd
+  -- so WezTerm never flashes a cmd.exe wrapper in the tab title and PowerShell tabs
+  -- don't inherit MSYSTEM.
+  local msys2_env = scoop_root .. '/apps/msys2/current/usr/bin/env.exe'
+  local msys2_clang64_zsh = { msys2_env, 'MSYSTEM=CLANG64', 'CHERE_INVOKING=1', '/usr/bin/zsh', '-l' }
 
-  config.default_prog = msys2_ucrt64_zsh
+  config.default_prog = msys2_clang64_zsh
   config.launch_menu = {
-    { label = 'MSYS2 UCRT64 (zsh)', args = msys2_ucrt64_zsh },
+    { label = 'MSYS2 CLANG64 (zsh)', args = msys2_clang64_zsh },
     { label = 'PowerShell', args = { 'powershell.exe', '-NoLogo' } },
   }
 end
@@ -216,5 +222,11 @@ config.keys = {
   { key = '[', mods = 'SUPER', action = move_tab_left },
   { key = ']', mods = 'SUPER', action = move_tab_right },
 }
+
+if is_windows then
+  -- Windows ConPTY strips Shift from Shift+Enter before VT-mode TUIs see it;
+  -- emit LF (Ctrl-J) to insert a newline in prompt editors without breaking zsh or nvim.
+  table.insert(config.keys, { key = 'Enter', mods = 'SHIFT', action = wezterm.action.SendString('\n') })
+end
 
 return config

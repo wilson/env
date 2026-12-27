@@ -46,6 +46,11 @@ function M.apply_gui_mode(theme)
 end
 
 function M.setup()
+  if vim.g.neovide then
+    -- Restore last window position across launches (avoids Windows CW_USEDEFAULT cascading)
+    vim.g.neovide_remember_window_position = true
+  end
+
   -- Legacy GUI clients might still fire these events later
   ---@diagnostic disable-next-line: param-type-mismatch
   vim.api.nvim_create_autocmd("User", {

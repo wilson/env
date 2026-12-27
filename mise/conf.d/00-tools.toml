@@ -8,7 +8,9 @@ ripgrep = "latest"
 ruby = { version = "latest", os = ["linux", "macos"] }
 ruff = "latest"
 shellcheck = "latest"
-tree-sitter = "latest"
+# Windows uses MSYS2 CLANG64's native tree-sitter CLI (targets x86_64-w64-windows-gnu
+# instead of MSVC) so parsers build cleanly with CLANG64 clang and no Visual Studio SDK.
+tree-sitter = { version = "latest", os = ["linux", "macos", "freebsd"] }
 ty = "latest"
 uv = "latest"
 zig = "latest"

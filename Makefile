@@ -29,7 +29,7 @@ lint-json:
 
 lint-toml:
 	@uv run --no-project python -c 'import sys, tomllib; [tomllib.load(open(p, "rb")) for p in sys.argv[1:]]' \
-		mise/conf.d/*.toml neovide/config.toml
+		mise/conf.d/*.toml neovide/*.toml
 	@echo "TOML validation OK"
 
 install:

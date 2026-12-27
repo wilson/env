@@ -1,0 +1,9 @@
+# Neovide Configuration (Windows)
+# Loaded by Neovide on startup before Neovim launches (linked to %APPDATA%\neovide\config.toml).
+# Uses 12pt to compensate for Windows's 96 DPI base vs macOS's 72 DPI so 150x60 fits comfortably.
+
+grid = "150x60"
+
+[font]
+normal = ["IBM Plex Mono", "Consolas", "Cascadia Code"]
+size = 12.0

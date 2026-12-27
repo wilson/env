@@ -23,22 +23,22 @@ Host halo halo.defiler.io halo.local
 Host apex apex.defiler.io apex.local
   HostKeyAlias apex.defiler.io
   Port 60222
+  # TODO - Rebuild authorized_keys on apex
   IdentityFile ~/.ssh/id_ed25519_henge
 
 # Public code hosts
 Host github.com
   User git
-  IdentityFile ~/.ssh/id_ed25519_henge
 
 Host codeberg.org
   User git
+  # TODO - Replace with multiple per-host keys
   IdentityFile ~/.ssh/id_02026
 
 # Fallback keys for hosts that do not specify an exclusive identity (e.g. personal/LAN hosts)
 Host * !github.com !codeberg.org
   IdentityFile ~/.ssh/id_mldsa44_ed25519
-  IdentityFile ~/.ssh/id_ed25519_henge
-  IdentityFile ~/.ssh/id_02026
+  IdentityFile ~/.ssh/id_rsa
 
 # Universal defaults (placed last so earlier Host blocks and config.local can override)
 Host *

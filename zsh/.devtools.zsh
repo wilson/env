@@ -23,26 +23,14 @@ _zshenv_devtools() {
     path+=("${VOLTA_HOME}/bin")
   fi
 
-  # Find latest Python installation using zsh's numeric glob sorting
-  # (This is not an autoload function because we need it in non-interactive contexts)
-  find-latest-python() {
-    emulate -L zsh
-    setopt err_return no_unset pipe_fail
-
-    local uv_python_base="${HOME}/.local/share/uv/python"
-    [[ -d "${uv_python_base}" ]] || return 0
+  # UV Python setup (inline without a command substitution to avoid a fork per shell)
+  local uv_python_base="${HOME}/.local/share/uv/python"
+  if [[ -d "${uv_python_base}" ]]; then
     # (N: nullglob, /: real directories only, n: numeric sort like sort -V)
     local -a py_dirs=("${uv_python_base}"/cpython-*(N/n))
-    if (( ${#py_dirs} > 0 )); then
-      print -r -- "${py_dirs[-1]}"
+    if (( ${#py_dirs} > 0 )) && [[ -x "${py_dirs[-1]}/bin/python3" ]]; then
+      path=("${py_dirs[-1]}/bin" $path)
     fi
-  }
-
-  # UV Python setup
-  local uv_python_version_dir=""
-  uv_python_version_dir="$(find-latest-python)"
-  if [[ -n "${uv_python_version_dir}" && -x "${uv_python_version_dir}/bin/python3" ]]; then
-    path=("${uv_python_version_dir}/bin" $path)
   fi
 
   # Add dotnet tools if present
@@ -84,9 +72,9 @@ _zshenv_devtools() {
     path=("${MISE_SHIMS_DIR}" $path)
   fi
 
-  if (( ${+commands[ri]} )); then
-    typeset -gx RI='-f ansi --no-gems'
-  fi
+  # Default formatting for Ruby's ri(1) (harmless if ri is not installed; avoids
+  # loading zsh/parameter and scanning PATH in .zshenv on every subshell).
+  typeset -gx RI='-f ansi --no-gems'
 }
 
 {
