@@ -32,8 +32,6 @@ Host github.com
 
 Host codeberg.org
   User git
-  # TODO - Replace with multiple per-host keys
-  IdentityFile ~/.ssh/id_02026
 
 # Fallback keys for hosts that do not specify an exclusive identity (e.g. personal/LAN hosts)
 Host * !github.com !codeberg.org
