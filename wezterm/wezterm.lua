@@ -82,6 +82,7 @@ local clear_scrollback = {
   action = wezterm.action.ClearScrollback 'ScrollbackAndViewport',
 }
 
+local is_macos = wezterm.target_triple:find('darwin') ~= nil
 local is_windows = wezterm.target_triple:find('windows') ~= nil
 
 if is_windows then
@@ -222,6 +223,23 @@ config.keys = {
   { key = '[', mods = 'SUPER', action = move_tab_left },
   { key = ']', mods = 'SUPER', action = move_tab_right },
 }
+
+if is_macos then
+  -- macOS Brave Origin drops LaunchServices' cold-start URL event under `open <uri>`,
+  -- while `open -b ... --args <uri>` is ignored once the app is already running.
+  -- Pass the URI via `--args` only on cold start; otherwise (or if Brave Origin isn't
+  -- installed) fall through to WezTerm's built-in `/usr/bin/open <uri>`.
+  wezterm.on('open-uri', function(_window, _pane, uri)
+    if type(uri) ~= 'string' or not uri:match('^[Hh][Tt][Tt][Pp][Ss]?://[^%c%s]') or uri:find('[%z%c]') then
+      return nil
+    end
+    if not wezterm.run_child_process({ '/usr/bin/pgrep', '-xq', 'Brave Origin' }) then
+      if wezterm.run_child_process({ '/usr/bin/open', '-b', 'com.brave.Browser.origin', '--args', uri }) then
+        return false
+      end
+    end
+  end)
+end
 
 if is_windows then
   -- Windows ConPTY strips Shift from Shift+Enter before VT-mode TUIs see it;
