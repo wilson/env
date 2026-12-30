@@ -164,8 +164,13 @@ M.server_settings = {
         -- Ensure server.settings.json exists
         server.settings = server.settings or {}
         server.settings.json = server.settings.json or {}
-        -- Apply schemas
-        server.settings.json.schemas = schemastore.json.schemas()
+        -- Apply schemas (excluding overly greedy filename globs)
+        server.settings.json.schemas = schemastore.json.schemas({
+          ignore = {
+            -- Matches any `*-index.json`
+            "MongoDB Atlas Search Index Definition",
+          },
+        })
       end
     end,
   },
