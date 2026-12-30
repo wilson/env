@@ -42,6 +42,24 @@ function M.setup_font_messages()
   fonts.setup_commands()
 end
 
+-- Setup Messages command (opens :messages output in a new read-only scratch tab)
+function M.setup_messages()
+  vim.api.nvim_create_user_command("Messages", function()
+    local raw = vim.fn.execute("messages"):gsub("^\n", "")
+    local lines = vim.split(raw, "\n", { plain = true })
+
+    vim.cmd("tabnew")
+    local buf = vim.api.nvim_get_current_buf()
+    vim.bo[buf].buftype = "nofile"
+    vim.bo[buf].bufhidden = "wipe"
+    vim.bo[buf].buflisted = false
+    vim.bo[buf].swapfile = false
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].modifiable = false
+    vim.api.nvim_win_set_cursor(0, { #lines, 0 })
+  end, { desc = "Open :messages output in a new scratch tab" })
+end
+
 -- Setup all commands
 function M.setup()
   -- Set up ColorAnalyze command
@@ -49,6 +67,9 @@ function M.setup()
 
   -- Set up FontMessages command
   M.setup_font_messages()
+
+  -- Set up Messages command
+  M.setup_messages()
 end
 
 return M
