@@ -30,7 +30,7 @@ M.linters = {
   "eslint_d",     -- JavaScript/TypeScript linter
   "rubocop",      -- Ruby linter
   "clippy",       -- Rust linter
-  "shellcheck",   -- Shell script linter that supports Bash/Zsh
+  "shellcheck",   -- Shell script linter for POSIX sh and Bash
 }
 
 -- Mapping of linters to file types
@@ -43,7 +43,7 @@ M.linters_by_ft = {
   rust = {"clippy"},
   sh = {"shellcheck"},
   bash = {"shellcheck"},
-  zsh = {"shellcheck"}
+  zsh = {"zsh"},
 }
 
 -- Additional Tree-sitter parsers to install via tree-sitter-manager.nvim
@@ -251,9 +251,9 @@ M.server_settings = {
       },
     },
   },
-  -- Bash/Zsh language server
+  -- Bash/sh language server (zsh excluded: bashls invokes shellcheck and tree-sitter-bash)
   bashls = {
-    filetypes = { "sh", "bash", "zsh" },
+    filetypes = { "sh", "bash" },
     settings = {
       bashIde = {
         shellcheckPath = "shellcheck",

@@ -252,12 +252,42 @@ local function setup_mini_ai()
   })
 end
 
+-- Parse `zsh -n <file>` stderr lines (`<path>:<line>: <message>`) into Neovim diagnostics.
+local function parse_zsh_syntax_output(output, bufnr)
+  local diagnostics = {}
+  local max_lnum = math.max(vim.api.nvim_buf_line_count(bufnr) - 1, 0)
+  for line in vim.gsplit(output, "\n", { plain = true, trimempty = true }) do
+    local lnum_str, msg = line:match(":(%d+):%s*(.+)$")
+    if lnum_str and msg then
+      diagnostics[#diagnostics + 1] = {
+        lnum = math.min(math.max(tonumber(lnum_str) - 1, 0), max_lnum),
+        col = 0,
+        severity = vim.diagnostic.severity.ERROR,
+        source = "zsh",
+        message = msg,
+      }
+    end
+  end
+  return diagnostics
+end
+
 -- Configure nvim-lint and :Lint command
 local function setup_lint(languages_config)
   local nvim_lint = _G.require_and_setup("lint", false)
   if not nvim_lint then
     return
   end
+
+  -- Register `zsh -n` syntax checking for zsh buffers (shellcheck doesn't support zsh).
+  nvim_lint.linters.zsh = {
+    name = "zsh",
+    cmd = "zsh",
+    stdin = false,
+    args = { "-n" },
+    stream = "stderr",
+    ignore_exitcode = true,
+    parser = parse_zsh_syntax_output,
+  }
 
   nvim_lint.linters_by_ft = languages_config.linters_by_ft or {}
 
