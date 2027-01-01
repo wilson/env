@@ -46,7 +46,7 @@
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
     "schemastore.nvim": {
-      "rev": "9653e27aa10ea31111e265f17702a9ccc8db7a0e",
+      "rev": "21dd77529da03ed7f7e233dd4c7e67b6f31e2690",
       "src": "https://github.com/b0o/schemastore.nvim"
     },
     "tree-sitter-manager.nvim": {
