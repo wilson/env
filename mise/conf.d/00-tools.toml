@@ -14,7 +14,7 @@ shellcheck = "latest"
 tree-sitter = { version = "latest", os = ["linux", "macos", "freebsd"] }
 ty = "latest"
 uv = "latest"
-wrangler = "latest"
+wrangler = { version = "latest", os = ["linux", "macos", "windows"] }
 zig = "latest"
 
 # Sync loose man pages on Unix; native Windows mise runs hooks via cmd.exe (no man(1)).
