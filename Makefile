@@ -1,8 +1,8 @@
-.PHONY: all lint lint-sh lint-lua lint-zsh lint-json lint-toml install
+.PHONY: all lint lint-sh lint-lua lint-zsh lint-py lint-json lint-toml install
 
 all: lint
 
-lint: lint-sh lint-lua lint-zsh lint-json lint-toml
+lint: lint-sh lint-lua lint-zsh lint-py lint-json lint-toml
 
 lint-sh:
 	@set -- install.sh; \
@@ -22,6 +22,16 @@ lint-zsh:
 		zsh -n "$$f"; \
 	done
 	@echo "zsh syntax check OK"
+
+lint-py:
+	@set --; \
+	for f in zsh/lib/*.py scripts/*.py scripts/*/*.py; do \
+		[ -f "$$f" ] || continue; \
+		set -- "$$@" "$$f"; \
+	done; \
+	if [ "$$#" -gt 0 ]; then \
+		ruff check "$$@" && ty check --python-version 3.13 "$$@"; \
+	fi
 
 lint-json:
 	jq empty nvim/.luarc.json nvim/custom/fonts.json nvim/nvim-pack-lock.json

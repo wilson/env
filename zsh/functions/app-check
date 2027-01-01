@@ -1,0 +1,22 @@
+#autoload
+# Rigorously identify and verify a macOS application bundle (.app).
+# Delegates to ${ZDOTDIR}/lib/macapp.py via uv-managed Python.
+emulate -L zsh
+setopt err_return no_unset pipe_fail
+
+if [[ "${OSTYPE:-}" != darwin* ]]; then
+  print -ru2 -- "Error: app-check is only supported on macOS."
+  return 1
+fi
+if ! (( ${+commands[uv]} )); then
+  print -ru2 -- "Error: required command 'uv' not found on PATH."
+  return 1
+fi
+
+local helper="${ZDOTDIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/zsh}/lib/macapp.py"
+if [[ ! -f "${helper}" ]]; then
+  print -ru2 -- "Error: helper module not found at ${helper}."
+  return 1
+fi
+
+command uv run --no-project python "${helper}" check "$@"
