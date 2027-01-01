@@ -124,7 +124,8 @@ _starsync_fetch() {
   local http_code="" line="" val="" link_val="" rl_rem="" rl_reset="" part="" cand="" msg="" reset_fmt=""
 
   local jq_clean='def clean: explode | map(if . < 32 or (. >= 127 and . <= 159) then 32 else . end) | implode | split(" ") | map(select(length > 0)) | join(" ");'
-  local jq_sink="${jq_clean}"'
+  local jq_sink_body=""
+  read -r -d '' jq_sink_body << 'JQEOF' || true
     def opt_str: if type == "string" then clean | if length > 0 then . else null end else null end;
     def https_url: type == "string" and startswith("https://") and length > 8 and (explode | all(. > 32 and (. < 127 or . > 159)));
     if type != "array" then error("expected array") else . end | .[]
@@ -141,7 +142,8 @@ _starsync_fetch() {
         stars: (if ($r.stargazers_count | type) == "number" then ($r.stargazers_count | floor) else 0 end),
         archived: (if ($r.archived | type) == "boolean" then $r.archived else false end)
       }
-  '
+JQEOF
+  local jq_sink="${jq_clean}"$'\n'"${jq_sink_body}"
 
   while [[ -n "${next_url}" ]]; do
     (( page += 1 ))

@@ -198,11 +198,13 @@ _zshenv_init() {
 
   # Initialize all language support.
   if [[ -f "${ZDOTDIR}/.devtools.zsh" ]]; then
+    # shellcheck source=/dev/null
     source "${ZDOTDIR}/.devtools.zsh"
   fi
   # Miscellaneous utilities that aren't worth their own supporting file
   # (Includes cloud-related tools)
   if [[ -f "${ZDOTDIR}/.misctools.zsh" ]]; then
+    # shellcheck source=/dev/null
     source "${ZDOTDIR}/.misctools.zsh"
   fi
 

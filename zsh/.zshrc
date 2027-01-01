@@ -92,7 +92,7 @@ _zshrc_hooks() {
   # on PATH so mise-managed tools still resolve on demand.
   if [[ "${OSTYPE:-}" != (msys*|cygwin*) ]] && (( ${+commands[mise]} )); then
     # Isolate third-party generated activation code from our strict options
-    emulate zsh -c 'eval "$("${commands[mise]}" activate zsh)"'
+    () { emulate -L zsh; eval "$("${commands[mise]}" activate zsh)"; }
   fi
 }
 
@@ -239,6 +239,7 @@ _zshrc_init() {
   _zshrc_completions
   # Load aliases. Functions are autoloaded by name
   if [[ -f "${ZDOTDIR}/.aliases.zsh" ]]; then
+    # shellcheck source=/dev/null
     source "${ZDOTDIR}/.aliases.zsh"
   fi
   _zshrc_hooks

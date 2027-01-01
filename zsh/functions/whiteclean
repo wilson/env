@@ -38,13 +38,20 @@ for e in "${extensions[@]}"; do
 done
 ext_args[-1]=()
 
+local sed_script=""
+read -r -d '' sed_script << 'SEDEOF' || true
+s/[[:space:]]*$//
+:a
+/^\n*$/{$d;N;ba
+}
+$a\
+
+SEDEOF
+
 local -a args=(
   "${target_dir}"
   -type d \( "${prune_args[@]}" \) -prune -o
   -type f \( "${ext_args[@]}" \)
-  -exec sed -i ''
-    -e 's/[[:space:]]*$//'
-    -e ':a' -e '/^\n*$/{$d;N;ba' -e '}'
-    -e '$a\' {} +
+  -exec sed -i '' -e "${sed_script}" {} +
 )
 command find "${args[@]}"

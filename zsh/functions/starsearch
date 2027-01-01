@@ -59,15 +59,16 @@ if [[ -n "${user}" ]]; then sync_args+=(-- "${user}"); fi
 local cache_file=""
 cache_file="$(starsync "${sync_args[@]}")"
 
-local jq_match='
+local jq_match="" jq_pretty=""
+read -r -d '' jq_match << 'JQEOF' || true
   def matches($terms):
     ([(.full_name // ""), (.description // ""), (.language // ""), (.homepage // ""), ((.topics // []) | join(" "))]
      | join("\n") | ascii_downcase) as $h
     | all($terms[]; . as $t | $h | contains($t));
   ($ARGS.positional | map(ascii_downcase)) as $terms
-'
+JQEOF
 
-local jq_pretty='
+read -r -d '' jq_pretty << 'JQEOF' || true
   | [.[] | select(matches($terms))]
   | if length == 0 then empty
     else map(
@@ -81,7 +82,7 @@ local jq_pretty='
       ] | join("\n")
     ) | join("\n\n")
     end
-'
+JQEOF
 
 local -i jq_rc=0
 case "${mode}" in

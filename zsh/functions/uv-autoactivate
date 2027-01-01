@@ -34,7 +34,7 @@ if [[ -n "${venv_path}" ]]; then
     echo "🔄  ${project_dir:t}"
     # Isolate third-party POSIX sh activate script from our strict zsh options
     # shellcheck source=/dev/null
-    emulate sh -c 'source "${venv_path}/bin/activate"'
+    () { emulate -L sh; source "${venv_path}/bin/activate"; }
   fi
 elif [[ -n "${project_dir}" ]]; then
   # Project found but no venv - suggest creating one
