@@ -9,6 +9,9 @@ rust-analyzer = { version = "latest", os = ["linux", "macos", "windows"] }
 tombi = { version = "latest", os = ["linux", "macos", "windows"] }
 "github:JohnnyMorganz/luau-lsp" = { version = "latest", os = ["linux", "macos", "windows"] }
 
+# Experimenting with this new zsh-supporting LSP/linter
+"aqua:ewhauser/shuck" = { version = "latest", os = ["linux", "macos", "windows"] }
+
 # Node-backed LSP servers and linters
 "npm:@vtsls/language-server" = "latest"
 "npm:vscode-langservers-extracted" = "latest"

@@ -20,6 +20,7 @@ M.language_servers = {
   "yamlls",             -- YAML language server
   "luau_lsp",           -- Luau language server
   "bashls",             -- Bash language server
+  "shuck",              -- Zsh language server (shuck server)
 }
 
 -- Linters configured for nvim-lint (installed via mise, OS packages, or rustup)
@@ -259,6 +260,12 @@ M.server_settings = {
         shellcheckPath = "shellcheck",
       },
     },
+  },
+  -- Zsh language server (native zsh diagnostics, hover, and formatting via shuck)
+  shuck = {
+    cmd = { "shuck", "server" },
+    filetypes = { "zsh" },
+    root_markers = { "shuck.toml", ".git" },
   },
 }
 

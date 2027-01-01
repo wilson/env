@@ -17,10 +17,15 @@ lint-lua:
 	luacheck wezterm/wezterm.lua
 
 lint-zsh:
-	@for f in zsh/.zshenv zsh/.zshrc zsh/.*.zsh zsh/functions/*; do \
+	@set --; \
+	for f in zsh/.zshenv zsh/.zshrc zsh/.*.zsh zsh/functions/*; do \
 		[ -f "$$f" ] || continue; \
 		zsh -n "$$f"; \
-	done
+		set -- "$$@" "$$f"; \
+	done; \
+	if command -v shuck >/dev/null 2>&1; then \
+		shuck check --no-cache "$$@"; \
+	fi
 	@echo "zsh syntax check OK"
 
 lint-py:
