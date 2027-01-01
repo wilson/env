@@ -17,7 +17,7 @@ local -aU external_disks
 external_disks=(
   ${(f)"$(command diskutil list -plist external physical \
     | command plutil -convert json -o - - \
-    | command jq --raw-output '.WholeDisks[] | "/dev/" + .')"}
+    | command jq --raw-output '.WholeDisks // [] | .[] | "/dev/" + .')"}
 )
 
 if (( ${#external_disks} == 0 )); then
@@ -26,7 +26,12 @@ if (( ${#external_disks} == 0 )); then
 fi
 
 local disk
+local -i rc=0
 for disk in "${external_disks[@]}"; do
-  print -rlu2 -- "Ejecting ${disk}." ""
-  command diskutil eject "${disk}"
+  print -rlu2 -- "Ejecting ${disk}."
+  if ! command diskutil eject "${disk}"; then
+    print -rlu2 -- "Failed to eject ${disk}."
+    rc=1
+  fi
 done
+return $rc
